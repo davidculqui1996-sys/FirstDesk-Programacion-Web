@@ -1,0 +1,51 @@
+/* Variables principales del proyecto */
+:root {
+    --primary-color: #0d6efd;
+    --primary-hover: #0b5ed7;
+    --bg-gradient-1: #1e3c72;
+    --bg-gradient-2: #2a5298;
+    --glass-bg: rgba(255, 255, 255, 0.9);
+}
+
+body {
+    background: linear-gradient(135deg, var(--bg-gradient-1), var(--bg-gradient-2));
+    min-height: 100vh;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+}
+
+/* Estilo Glassmorphism para los contenedores */
+.glass-card {
+    background: var(--glass-bg);
+    border-radius: 15px;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    transition: transform 0.3s ease, box-shadow 0.3s ease;
+}
+
+.glass-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.2);
+}
+
+/* Animaciones sutiles de UI */
+.btn-animado {
+    background-color: var(--primary-color);
+    transition: transform 0.2s ease, background-color 0.2s ease;
+}
+
+.btn-animado:hover {
+    background-color: var(--primary-hover);
+    transform: scale(1.02);
+}
+
+.input-animado:focus {
+    border-color: var(--primary-color);
+    box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, 0.25);
+    transition: box-shadow 0.3s ease;
+}
+
+/* Badges de estado */
+.badge-operativo { background-color: #198754; color: white; padding: 5px 10px; border-radius: 5px; font-size: 0.85em; }
+.badge-mantenimiento { background-color: #ffc107; color: black; padding: 5px 10px; border-radius: 5px; font-size: 0.85em; }
+.badge-baja { background-color: #dc3545; color: white; padding: 5px 10px; border-radius: 5px; font-size: 0.85em; }
