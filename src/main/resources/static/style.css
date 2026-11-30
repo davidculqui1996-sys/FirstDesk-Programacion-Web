@@ -1,10 +1,12 @@
-/* Variables principales del proyecto */
+/* Variables principales del proyecto FirstDesk Web */
 :root {
     --primary-color: #0d6efd;
     --primary-hover: #0b5ed7;
-    --bg-gradient-1: #1e3c72;
-    --bg-gradient-2: #2a5298;
-    --glass-bg: rgba(255, 255, 255, 0.9);
+    --bg-gradient-1: #0f274c;
+    --bg-gradient-2: #1e4b8f;
+    --glass-bg: rgba(255, 255, 255, 0.94);
+    --terminal-bg: #101828;
+    --terminal-text: #7ef7b6;
 }
 
 body {
@@ -16,36 +18,101 @@ body {
 /* Estilo Glassmorphism para los contenedores */
 .glass-card {
     background: var(--glass-bg);
-    border-radius: 15px;
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+    border-radius: 14px;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.14);
     backdrop-filter: blur(10px);
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    transition: transform 0.3s ease, box-shadow 0.3s ease;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    transition: transform 0.25s ease, box-shadow 0.25s ease;
 }
 
-.glass-card:hover {
-    transform: translateY(-5px);
-    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.2);
+.kpi-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.2);
 }
 
-/* Animaciones sutiles de UI */
-.btn-animado {
+.kpi-label {
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #5c6b7a;
+    font-weight: 600;
+}
+
+.kpi-value {
+    font-size: 1.75rem;
+    line-height: 1.2;
+    margin: 4px 0;
+}
+
+/* Pestañas personalizadas */
+.nav-pills .nav-link {
+    color: #1e3c72;
+    border-radius: 10px;
+    transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.nav-pills .nav-link.active {
     background-color: var(--primary-color);
-    transition: transform 0.2s ease, background-color 0.2s ease;
+    color: #fff;
+    box-shadow: 0 4px 14px rgba(13, 110, 253, 0.35);
+}
+
+/* Micro-animaciones */
+.btn-animado {
+    transition: transform 0.18s ease, box-shadow 0.18s ease;
 }
 
 .btn-animado:hover {
-    background-color: var(--primary-hover);
-    transform: scale(1.02);
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(13, 110, 253, 0.28);
 }
 
 .input-animado:focus {
     border-color: var(--primary-color);
-    box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, 0.25);
-    transition: box-shadow 0.3s ease;
+    box-shadow: 0 0 0 0.2rem rgba(13, 110, 253, 0.22);
 }
 
 /* Badges de estado */
-.badge-operativo { background-color: #198754; color: white; padding: 5px 10px; border-radius: 5px; font-size: 0.85em; }
-.badge-mantenimiento { background-color: #ffc107; color: black; padding: 5px 10px; border-radius: 5px; font-size: 0.85em; }
-.badge-baja { background-color: #dc3545; color: white; padding: 5px 10px; border-radius: 5px; font-size: 0.85em; }
+.badge-operativo {
+    background-color: #198754;
+    color: #fff;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.badge-mantenimiento {
+    background-color: #ffc107;
+    color: #1a1a1a;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.badge-baja {
+    background-color: #dc3545;
+    color: #fff;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+/* Bloque terminal para EXPLAIN ANALYZE */
+.terminal-box {
+    background-color: var(--terminal-bg);
+    color: var(--terminal-text);
+    padding: 14px;
+    border-radius: 10px;
+    font-size: 0.8rem;
+    max-height: 290px;
+    overflow: auto;
+    margin-bottom: 0;
+    white-space: pre-wrap;
+    word-break: break-word;
+}

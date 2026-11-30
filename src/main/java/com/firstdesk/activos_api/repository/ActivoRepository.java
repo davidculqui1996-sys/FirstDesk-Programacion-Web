@@ -1,33 +1,107 @@
 package com.firstdesk.activos_api.repository;
 
+import com.firstdesk.activos_api.dto.ActivoDTO;
+import com.firstdesk.activos_api.dto.EstadisticasDTO.ResumenGrupoDTO;
 import com.firstdesk.activos_api.model.Activo;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
-import java.util.ArrayList;
-import java.util.HashMap;
+import java.math.BigDecimal;
 import java.util.List;
-import java.util.Map;
-import java.util.concurrent.atomic.AtomicLong;
+import java.util.Optional;
 
 @Repository
-public class ActivoRepository {
-    
-    private final Map<Long, Activo> databaseMap = new HashMap<>();
-    private final AtomicLong idGenerator = new AtomicLong(1);
+public interface ActivoRepository extends JpaRepository<Activo, Long> {
 
-    public Activo guardar(Activo activo) {
-        if (activo.getId() == null) {
-            activo.setId(idGenerator.getAndIncrement());
-        }
-        databaseMap.put(activo.getId(), activo);
-        return activo;
-    }
+    boolean existsByCodigoPatrimonialIgnoreCase(String codigoPatrimonial);
 
-    public List<Activo> obtenerTodos() {
-        return new ArrayList<>(databaseMap.values());
-    }
+    boolean existsByCodigoPatrimonialIgnoreCaseAndIdNot(String codigoPatrimonial, Long id);
 
-    public void eliminar(Long id) {
-        databaseMap.remove(id);
-    }
+    long countByCategoriaId(Long categoriaId);
+
+    long countByAreaId(Long areaId);
+
+    long countByEstado(String estado);
+
+    /**
+     * Consulta optimizada con Proyección DTO + INNER JOIN + Filtros indexados + Paginación.
+     * Evita SELECT *, evita el problema N+1 y limita las filas devueltas mediante Pageable.
+     */
+    @Query(
+        value = """
+            SELECT new com.firstdesk.activos_api.dto.ActivoDTO(
+                a.id, a.codigoPatrimonial, a.equipo, a.marca, a.numeroSerie,
+                a.estado, a.costoUsd, a.fechaAdquisicion,
+                c.id, c.nombre, ar.id, ar.nombre, a.observaciones
+            )
+            FROM Activo a
+            INNER JOIN a.categoria c
+            INNER JOIN a.area ar
+            WHERE (:estado IS NULL OR a.estado = :estado)
+              AND (:categoriaId IS NULL OR c.id = :categoriaId)
+              AND (:areaId IS NULL OR ar.id = :areaId)
+              AND (:patron IS NULL OR LOWER(a.equipo) LIKE :patron OR LOWER(a.codigoPatrimonial) LIKE :patron)
+            """,
+        countQuery = """
+            SELECT COUNT(a.id)
+            FROM Activo a
+            WHERE (:estado IS NULL OR a.estado = :estado)
+              AND (:categoriaId IS NULL OR a.categoria.id = :categoriaId)
+              AND (:areaId IS NULL OR a.area.id = :areaId)
+              AND (:patron IS NULL OR LOWER(a.equipo) LIKE :patron OR LOWER(a.codigoPatrimonial) LIKE :patron)
+            """
+    )
+    Page<ActivoDTO> buscarOptimizado(
+        @Param("estado") String estado,
+        @Param("categoriaId") Long categoriaId,
+        @Param("areaId") Long areaId,
+        @Param("patron") String patron,
+        Pageable pageable
+    );
+
+    @EntityGraph(attributePaths = {"categoria", "area"})
+    Optional<Activo> findDetalleById(Long id);
+
+    @Query("""
+        SELECT new com.firstdesk.activos_api.dto.ActivoDTO(
+            a.id, a.codigoPatrimonial, a.equipo, a.marca, a.numeroSerie,
+            a.estado, a.costoUsd, a.fechaAdquisicion,
+            c.id, c.nombre, ar.id, ar.nombre, a.observaciones
+        )
+        FROM Activo a
+        INNER JOIN a.categoria c
+        INNER JOIN a.area ar
+        WHERE a.id = :id
+        """)
+    Optional<ActivoDTO> findDtoById(@Param("id") Long id);
+
+    @Query("SELECT COALESCE(SUM(a.costoUsd), 0) FROM Activo a")
+    BigDecimal sumarInversionTotal();
+
+    @Query("""
+        SELECT new com.firstdesk.activos_api.dto.EstadisticasDTO$ResumenGrupoDTO(
+            c.nombre, COUNT(a.id), COALESCE(SUM(a.costoUsd), 0)
+        )
+        FROM Activo a
+        INNER JOIN a.categoria c
+        GROUP BY c.nombre
+        ORDER BY COUNT(a.id) DESC
+        """)
+    List<ResumenGrupoDTO> resumenPorCategoria();
+
+    @Query("""
+        SELECT new com.firstdesk.activos_api.dto.EstadisticasDTO$ResumenGrupoDTO(
+            ar.nombre, COUNT(a.id), COALESCE(SUM(a.costoUsd), 0)
+        )
+        FROM Activo a
+        INNER JOIN a.area ar
+        GROUP BY ar.nombre
+        ORDER BY COUNT(a.id) DESC
+        """)
+    List<ResumenGrupoDTO> resumenPorArea();
 }

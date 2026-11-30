@@ -1,0 +1,44 @@
+package com.firstdesk.activos_api.dto;
+
+import jakarta.validation.constraints.*;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+
+public record ActivoRequest(
+    @NotBlank(message = "El código patrimonial es obligatorio")
+    @Size(max = 30, message = "El código patrimonial no debe exceder 30 caracteres")
+    String codigoPatrimonial,
+
+    @NotBlank(message = "El nombre del equipo es obligatorio")
+    @Size(max = 150, message = "El equipo no debe exceder 150 caracteres")
+    String equipo,
+
+    @NotBlank(message = "La marca es obligatoria")
+    @Size(max = 80, message = "La marca no debe exceder 80 caracteres")
+    String marca,
+
+    @Size(max = 80, message = "El número de serie no debe exceder 80 caracteres")
+    String numeroSerie,
+
+    @NotBlank(message = "El estado operativo es obligatorio")
+    @Pattern(
+        regexp = "Operativo|En Mantenimiento|De Baja",
+        message = "Estado inválido. Use: Operativo, En Mantenimiento o De Baja"
+    )
+    String estado,
+
+    @NotNull(message = "El costo en USD es obligatorio")
+    @DecimalMin(value = "0.00", message = "El costo no puede ser negativo")
+    BigDecimal costoUsd,
+
+    LocalDate fechaAdquisicion,
+
+    @NotNull(message = "La categoría es obligatoria")
+    Long categoriaId,
+
+    @NotNull(message = "El área es obligatoria")
+    Long areaId,
+
+    @Size(max = 300, message = "Las observaciones no deben exceder 300 caracteres")
+    String observaciones
+) {}
