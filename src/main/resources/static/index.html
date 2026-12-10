@@ -3,60 +3,92 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>FirstDesk Web | Activos TI</title>
+    <title>FirstDesk Social | Plataforma Educativa Solidaria - Huancayo</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
 </head>
 <body itemscope itemtype="https://schema.org/WebApplication">
+    <a href="#contenido-principal" class="skip-link">Saltar al contenido principal</a>
+
+    <!-- Barra superior: identidad, rol RBAC, accesibilidad y cierre de sesión -->
+    <div class="topbar-social text-white py-2">
+        <div class="container d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div class="d-flex align-items-center gap-2">
+                <span class="badge bg-success">Huancayo, Junín</span>
+                <span class="small opacity-90" id="topbar-usuario">Cargando sesión...</span>
+                <span class="badge bg-warning text-dark" id="topbar-rol">--</span>
+            </div>
+            <div class="d-flex align-items-center gap-2">
+                <button type="button" class="btn btn-sm btn-outline-light" id="btn-texto-grande" title="Aumentar tamaño de letra">
+                    A+
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-light" id="btn-alto-contraste" title="Alternar modo alto contraste">
+                    Contraste
+                </button>
+                <button type="button" class="btn btn-sm btn-danger fw-semibold" id="btn-cerrar-sesion">
+                    Cerrar sesión
+                </button>
+            </div>
+        </div>
+    </div>
+
     <header class="text-center py-4 text-white">
         <div class="container">
-            <h1 class="mb-1 fw-bold" itemprop="name">FirstDesk Web</h1>
-            <p class="mb-0 opacity-75" itemprop="description">Gestión de Infraestructura y Activos TI</p>
+            <h1 class="mb-1 fw-bold" itemprop="name">FirstDesk Social — Huancayo</h1>
+            <p class="mb-0 opacity-75" itemprop="description">
+                Donación, Reacondicionamiento y Préstamo Solidario de Equipos TI y Recursos Educativos
+            </p>
         </div>
     </header>
 
-    <main class="container pb-5">
+    <main class="container pb-5" id="contenido-principal">
         <div id="alerta-global" class="alert d-none shadow-sm" role="alert" aria-live="polite"></div>
 
-        <!-- Resumen rápido del inventario -->
-        <section class="row g-3 mb-4" aria-label="Resumen de inventario">
+        <!-- Resumen de impacto social e inventario (caché Redis) -->
+        <section class="row g-3 mb-4" aria-label="Indicadores de impacto social">
             <div class="col-6 col-lg-3">
                 <div class="card glass-card kpi-card p-3">
-                    <span class="kpi-label">Total Activos</span>
+                    <span class="kpi-label">Recursos Solidarios</span>
                     <strong class="kpi-value text-primary" id="kpi-total">--</strong>
-                    <small class="text-muted" id="kpi-catalogos">-- categorías · -- áreas</small>
+                    <small class="text-muted" id="kpi-catalogos">-- categorías · -- sedes</small>
                 </div>
             </div>
             <div class="col-6 col-lg-3">
                 <div class="card glass-card kpi-card p-3">
-                    <span class="kpi-label">Operativos</span>
-                    <strong class="kpi-value text-success" id="kpi-operativos">--</strong>
-                    <small class="text-muted">En servicio</small>
+                    <span class="kpi-label">Disponibles Hoy</span>
+                    <strong class="kpi-value text-success" id="kpi-disponibles">--</strong>
+                    <small class="text-muted" id="kpi-reacond">En reacond.: --</small>
                 </div>
             </div>
             <div class="col-6 col-lg-3">
                 <div class="card glass-card kpi-card p-3">
-                    <span class="kpi-label">En Mantenimiento</span>
-                    <strong class="kpi-value text-warning" id="kpi-mantenimiento">--</strong>
-                    <small class="text-muted" id="kpi-baja">De baja: --</small>
+                    <span class="kpi-label">En Préstamo Activo</span>
+                    <strong class="kpi-value text-info" id="kpi-prestamo">--</strong>
+                    <small class="text-muted" id="kpi-solicitudes">Pendientes: -- · Devueltos: --</small>
                 </div>
             </div>
             <div class="col-6 col-lg-3">
                 <div class="card glass-card kpi-card p-3">
-                    <span class="kpi-label">Inversión Total</span>
-                    <strong class="kpi-value text-dark" id="kpi-inversion">$--</strong>
-                    <small class="text-muted">Valor acumulado</small>
+                    <span class="kpi-label">Ahorro Social Estimado</span>
+                    <strong class="kpi-value text-dark" id="kpi-ahorro">$--</strong>
+                    <small class="text-muted" id="kpi-beneficiarios">-- beneficiarios registrados</small>
                 </div>
             </div>
         </section>
 
-        <!-- Pestañas de las 3 tablas relacionadas -->
-        <nav class="card glass-card p-2 mb-4" aria-label="Módulos CRUD">
+        <!-- Pestañas de módulos -->
+        <nav class="card glass-card p-2 mb-4" aria-label="Módulos del sistema">
             <ul class="nav nav-pills nav-fill gap-2" id="tabs-firstdesk" role="tablist">
                 <li class="nav-item" role="presentation">
                     <button class="nav-link active fw-semibold" id="tab-activos-btn" data-bs-toggle="pill"
                             data-bs-target="#panel-activos" type="button" role="tab" aria-selected="true">
-                        Activos TI
+                        Recursos Educativos y TI
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link fw-semibold" id="tab-solicitudes-btn" data-bs-toggle="pill"
+                            data-bs-target="#panel-solicitudes" type="button" role="tab" aria-selected="false">
+                        Préstamos Solidarios
                     </button>
                 </li>
                 <li class="nav-item" role="presentation">
@@ -68,54 +100,60 @@
                 <li class="nav-item" role="presentation">
                     <button class="nav-link fw-semibold" id="tab-areas-btn" data-bs-toggle="pill"
                             data-bs-target="#panel-areas" type="button" role="tab" aria-selected="false">
-                        Áreas y Ubicaciones
+                        Sedes Huancayo
+                    </button>
+                </li>
+                <li class="nav-item d-none" id="tab-auditoria-item" role="presentation">
+                    <button class="nav-link fw-semibold" id="tab-auditoria-btn" data-bs-toggle="pill"
+                            data-bs-target="#panel-auditoria" type="button" role="tab" aria-selected="false">
+                        Auditoría de Seguridad
                     </button>
                 </li>
             </ul>
         </nav>
 
         <div class="tab-content" id="tabs-firstdesk-content">
-            <!-- TAB 1: ACTIVOS TI -->
+            <!-- TAB 1: RECURSOS EDUCATIVOS Y EQUIPOS TI -->
             <section class="tab-pane fade show active" id="panel-activos" role="tabpanel">
                 <div class="row g-4">
-                    <aside class="col-lg-4">
+                    <aside class="col-lg-4 d-none" id="col-form-activo">
                         <div class="card glass-card p-4">
                             <div class="d-flex justify-content-between align-items-center mb-3">
-                                <h2 class="h4 mb-0 fw-bold" id="titulo-form-activo">Nuevo Activo</h2>
+                                <h2 class="h4 mb-0 fw-bold" id="titulo-form-activo">Nuevo Recurso</h2>
                                 <span class="badge bg-primary-subtle text-primary" id="modo-form-activo">Registrar</span>
                             </div>
-                            <form id="form-activo" aria-label="Formulario de activos TI">
+                            <form id="form-activo" aria-label="Formulario de recursos solidarios">
                                 <input type="hidden" id="activo-id">
 
                                 <div class="row g-2 mb-2">
                                     <div class="col-6">
                                         <label for="activo-codigo" class="form-label">Código *</label>
-                                        <input type="text" id="activo-codigo" class="form-control input-animado"
-                                               placeholder="Ej. FD-00011" maxlength="30" required>
+                                        <input type="text" id="activo-codigo" class="form-control"
+                                               placeholder="Ej. FDS-HYO-013" maxlength="30" required>
                                     </div>
                                     <div class="col-6">
-                                        <label for="activo-marca" class="form-label">Marca *</label>
-                                        <input type="text" id="activo-marca" class="form-control input-animado"
-                                               placeholder="Ej. Dell" maxlength="80" required>
+                                        <label for="activo-marca" class="form-label">Marca / Editorial *</label>
+                                        <input type="text" id="activo-marca" class="form-control"
+                                               placeholder="Ej. Lenovo" maxlength="80" required>
                                     </div>
                                 </div>
 
                                 <div class="mb-2">
-                                    <label for="activo-equipo" class="form-label">Tipo de Equipo *</label>
-                                    <input type="text" id="activo-equipo" class="form-control input-animado"
-                                           placeholder="Ej. Servidor Dell PowerEdge" maxlength="150" required>
+                                    <label for="activo-equipo" class="form-label">Equipo o Recurso *</label>
+                                    <input type="text" id="activo-equipo" class="form-control"
+                                           placeholder="Ej. Laptop Educativa ThinkPad" maxlength="150" required>
                                 </div>
 
                                 <div class="row g-2 mb-2">
                                     <div class="col-6">
                                         <label for="activo-categoria" class="form-label">Categoría *</label>
-                                        <select id="activo-categoria" class="form-select input-animado" required>
+                                        <select id="activo-categoria" class="form-select" required>
                                             <option value="">Seleccione...</option>
                                         </select>
                                     </div>
                                     <div class="col-6">
-                                        <label for="activo-area" class="form-label">Área *</label>
-                                        <select id="activo-area" class="form-select input-animado" required>
+                                        <label for="activo-area" class="form-label">Sede Huancayo *</label>
+                                        <select id="activo-area" class="form-select" required>
                                             <option value="">Seleccione...</option>
                                         </select>
                                     </div>
@@ -124,15 +162,16 @@
                                 <div class="row g-2 mb-2">
                                     <div class="col-6">
                                         <label for="activo-estado" class="form-label">Estado *</label>
-                                        <select id="activo-estado" class="form-select input-animado" required>
-                                            <option value="Operativo">Operativo</option>
-                                            <option value="En Mantenimiento">En Mantenimiento</option>
+                                        <select id="activo-estado" class="form-select" required>
+                                            <option value="Disponible">Disponible</option>
+                                            <option value="En Préstamo">En Préstamo</option>
+                                            <option value="En Reacondicionamiento">En Reacondicionamiento</option>
                                             <option value="De Baja">De Baja</option>
                                         </select>
                                     </div>
                                     <div class="col-6">
-                                        <label for="activo-costo" class="form-label">Costo USD *</label>
-                                        <input type="number" id="activo-costo" class="form-control input-animado"
+                                        <label for="activo-costo" class="form-label">Valor Ref. USD *</label>
+                                        <input type="number" id="activo-costo" class="form-control"
                                                step="0.01" min="0" value="0.00" required>
                                     </div>
                                 </div>
@@ -140,24 +179,24 @@
                                 <div class="row g-2 mb-2">
                                     <div class="col-6">
                                         <label for="activo-serie" class="form-label">N° de Serie</label>
-                                        <input type="text" id="activo-serie" class="form-control input-animado"
-                                               placeholder="SN-0011" maxlength="80">
+                                        <input type="text" id="activo-serie" class="form-control"
+                                               placeholder="SN-HYO-013" maxlength="80">
                                     </div>
                                     <div class="col-6">
-                                        <label for="activo-fecha" class="form-label">Fecha Adq.</label>
-                                        <input type="date" id="activo-fecha" class="form-control input-animado">
+                                        <label for="activo-fecha" class="form-label">Fecha Ingreso</label>
+                                        <input type="date" id="activo-fecha" class="form-control">
                                     </div>
                                 </div>
 
                                 <div class="mb-3">
-                                    <label for="activo-obs" class="form-label">Observaciones</label>
-                                    <textarea id="activo-obs" class="form-control input-animado" rows="2"
-                                              maxlength="300" placeholder="Notas técnicas"></textarea>
+                                    <label for="activo-obs" class="form-label">Donante / Especificaciones</label>
+                                    <textarea id="activo-obs" class="form-control" rows="2"
+                                              maxlength="300" placeholder="Detalles técnicos o de reacondicionamiento"></textarea>
                                 </div>
 
                                 <div class="d-flex gap-2">
                                     <button type="submit" class="btn btn-primary flex-grow-1 fw-bold btn-animado" id="btn-guardar-activo">
-                                        Registrar Activo
+                                        Registrar Recurso
                                     </button>
                                     <button type="button" class="btn btn-outline-secondary d-none" id="btn-cancelar-activo">
                                         Cancelar
@@ -167,17 +206,17 @@
                         </div>
                     </aside>
 
-                    <article class="col-lg-8">
+                    <article class="col-lg-12" id="col-tabla-activos">
                         <div class="card glass-card p-4">
                             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-                                <h2 class="h4 mb-0 fw-bold">Inventario Actual</h2>
+                                <h2 class="h4 mb-0 fw-bold">Catálogo Solidario de Equipos y Recursos</h2>
                                 <small class="text-muted" id="resumen-paginacion">Cargando...</small>
                             </div>
 
                             <div class="row g-2 mb-3">
                                 <div class="col-md-4">
-                                    <input type="search" id="filtro-q" class="form-control form-control-sm input-animado"
-                                           placeholder="Buscar equipo o código..." aria-label="Buscar activo">
+                                    <input type="search" id="filtro-q" class="form-control form-control-sm"
+                                           placeholder="Buscar recurso o código..." aria-label="Buscar recurso">
                                 </div>
                                 <div class="col-md-3">
                                     <select id="filtro-categoria" class="form-select form-select-sm" aria-label="Filtrar categoría">
@@ -185,15 +224,16 @@
                                     </select>
                                 </div>
                                 <div class="col-md-3">
-                                    <select id="filtro-area" class="form-select form-select-sm" aria-label="Filtrar área">
-                                        <option value="">Todas las áreas</option>
+                                    <select id="filtro-area" class="form-select form-select-sm" aria-label="Filtrar sede">
+                                        <option value="">Todas las sedes</option>
                                     </select>
                                 </div>
                                 <div class="col-md-2">
                                     <select id="filtro-estado" class="form-select form-select-sm" aria-label="Filtrar estado">
                                         <option value="">Todos</option>
-                                        <option value="Operativo">Operativo</option>
-                                        <option value="En Mantenimiento">Mantenimiento</option>
+                                        <option value="Disponible">Disponible</option>
+                                        <option value="En Préstamo">En Préstamo</option>
+                                        <option value="En Reacondicionamiento">En Reacond.</option>
                                         <option value="De Baja">De Baja</option>
                                     </select>
                                 </div>
@@ -211,7 +251,7 @@
                                         <option value="id,asc">ID (Asc)</option>
                                         <option value="id,desc">ID (Desc)</option>
                                         <option value="fechaAdquisicion,desc">Más recientes</option>
-                                        <option value="costoUsd,desc">Mayor costo</option>
+                                        <option value="costoUsd,desc">Mayor valor social</option>
                                     </select>
                                 </div>
                                 <button type="button" class="btn btn-sm btn-outline-secondary" id="btn-limpiar-filtros">
@@ -220,15 +260,15 @@
                             </div>
 
                             <div class="table-responsive">
-                                <table class="table table-hover align-middle mb-2" aria-label="Tabla de activos TI">
+                                <table class="table table-hover align-middle mb-2" aria-label="Tabla de recursos educativos y equipos TI">
                                     <thead class="table-light">
                                         <tr>
                                             <th scope="col">Código</th>
-                                            <th scope="col">Equipo / Marca</th>
+                                            <th scope="col">Recurso / Marca</th>
                                             <th scope="col">Categoría</th>
-                                            <th scope="col">Área</th>
+                                            <th scope="col">Sede Huancayo</th>
                                             <th scope="col">Estado</th>
-                                            <th scope="col" class="text-end">Costo</th>
+                                            <th scope="col" class="text-end">Valor Ref.</th>
                                             <th scope="col" class="text-center">Acciones</th>
                                         </tr>
                                     </thead>
@@ -250,10 +290,94 @@
                 </div>
             </section>
 
-            <!-- TAB 2: CATEGORÍAS -->
-            <section class="tab-pane fade" id="panel-categorias" role="tabpanel">
+            <!-- TAB 2: SOLICITUDES Y PRÉSTAMOS SOLIDARIOS -->
+            <section class="tab-pane fade" id="panel-solicitudes" role="tabpanel">
                 <div class="row g-4">
                     <aside class="col-lg-4">
+                        <div class="card glass-card p-4">
+                            <div class="d-flex justify-content-between align-items-center mb-3">
+                                <h2 class="h4 mb-0 fw-bold">Solicitar Préstamo</h2>
+                                <span class="badge bg-success-subtle text-success">Solidario</span>
+                            </div>
+                            <form id="form-solicitud" aria-label="Formulario de solicitud de préstamo solidario">
+                                <div class="mb-2">
+                                    <label for="sol-activo" class="form-label">Recurso Disponible *</label>
+                                    <select id="sol-activo" class="form-select" required>
+                                        <option value="">Seleccione un recurso...</option>
+                                    </select>
+                                </div>
+                                <div class="mb-2">
+                                    <label for="sol-ie" class="form-label">Institución Educativa / Comunidad *</label>
+                                    <input type="text" id="sol-ie" class="form-control"
+                                           placeholder="Ej. I.E. Santa Isabel - Huancayo" maxlength="120" required>
+                                </div>
+                                <div class="row g-2 mb-2">
+                                    <div class="col-6">
+                                        <label for="sol-distrito" class="form-label">Distrito *</label>
+                                        <select id="sol-distrito" class="form-select" required>
+                                            <option value="Huancayo">Huancayo</option>
+                                            <option value="El Tambo">El Tambo</option>
+                                            <option value="Chilca">Chilca</option>
+                                            <option value="Pilcomayo">Pilcomayo</option>
+                                            <option value="San Agustín de Cajas">San Agustín de Cajas</option>
+                                            <option value="Huancán">Huancán</option>
+                                            <option value="Sapallanga">Sapallanga</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-6">
+                                        <label for="sol-devolucion" class="form-label">Devolución Est. *</label>
+                                        <input type="date" id="sol-devolucion" class="form-control" required>
+                                    </div>
+                                </div>
+                                <div class="mb-3">
+                                    <label for="sol-motivo" class="form-label">Motivo Educativo *</label>
+                                    <textarea id="sol-motivo" class="form-control" rows="3" minlength="10" maxlength="300"
+                                              placeholder="Indique el uso académico o escolar del recurso en Huancayo" required></textarea>
+                                </div>
+                                <button type="submit" class="btn btn-success w-100 fw-bold btn-animado">
+                                    Enviar Solicitud Solidaria
+                                </button>
+                            </form>
+                        </div>
+                    </aside>
+
+                    <article class="col-lg-8">
+                        <div class="card glass-card p-4">
+                            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                                <h2 class="h4 mb-0 fw-bold" id="titulo-tabla-solicitudes">Solicitudes de Préstamo</h2>
+                                <select id="filtro-estado-sol" class="form-select form-select-sm w-auto" aria-label="Filtrar estado de solicitud">
+                                    <option value="">Todos los estados</option>
+                                    <option value="Pendiente">Pendiente</option>
+                                    <option value="Aprobada">Aprobada</option>
+                                    <option value="Devuelta">Devuelta</option>
+                                    <option value="Rechazada">Rechazada</option>
+                                </select>
+                            </div>
+                            <div class="table-responsive">
+                                <table class="table table-hover align-middle" aria-label="Tabla de solicitudes de préstamo">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th scope="col">#</th>
+                                            <th scope="col">Recurso</th>
+                                            <th scope="col">Beneficiario / I.E.</th>
+                                            <th scope="col">Distrito</th>
+                                            <th scope="col">Estado</th>
+                                            <th scope="col">Devolución</th>
+                                            <th scope="col" class="text-center">Acciones</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="lista-solicitudes"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </article>
+                </div>
+            </section>
+
+            <!-- TAB 3: CATEGORÍAS -->
+            <section class="tab-pane fade" id="panel-categorias" role="tabpanel">
+                <div class="row g-4">
+                    <aside class="col-lg-4 d-none" id="col-form-categoria">
                         <div class="card glass-card p-4">
                             <div class="d-flex justify-content-between align-items-center mb-3">
                                 <h2 class="h4 mb-0 fw-bold" id="titulo-form-categoria">Nueva Categoría</h2>
@@ -263,13 +387,13 @@
                                 <input type="hidden" id="categoria-id">
                                 <div class="mb-3">
                                     <label for="categoria-nombre" class="form-label">Nombre *</label>
-                                    <input type="text" id="categoria-nombre" class="form-control input-animado"
-                                           placeholder="Ej. Telecomunicaciones" maxlength="80" required>
+                                    <input type="text" id="categoria-nombre" class="form-control"
+                                           placeholder="Ej. Material Didáctico" maxlength="80" required>
                                 </div>
                                 <div class="mb-3">
                                     <label for="categoria-desc" class="form-label">Descripción</label>
-                                    <textarea id="categoria-desc" class="form-control input-animado" rows="3"
-                                              maxlength="255" placeholder="Descripción de la categoría"></textarea>
+                                    <textarea id="categoria-desc" class="form-control" rows="3"
+                                              maxlength="255" placeholder="Descripción del tipo de recurso"></textarea>
                                 </div>
                                 <div class="form-check form-switch mb-3">
                                     <input class="form-check-input" type="checkbox" id="categoria-activo" checked>
@@ -287,9 +411,9 @@
                         </div>
                     </aside>
 
-                    <article class="col-lg-8">
+                    <article class="col-lg-12" id="col-tabla-categorias">
                         <div class="card glass-card p-4">
-                            <h2 class="h4 mb-3 fw-bold">Catálogo de Categorías</h2>
+                            <h2 class="h4 mb-3 fw-bold">Catálogo de Categorías Educativas y TI</h2>
                             <div class="table-responsive">
                                 <table class="table table-hover align-middle" aria-label="Tabla de categorías">
                                     <thead class="table-light">
@@ -297,9 +421,9 @@
                                             <th scope="col">ID</th>
                                             <th scope="col">Nombre</th>
                                             <th scope="col">Descripción</th>
-                                            <th scope="col" class="text-center">Activos</th>
+                                            <th scope="col" class="text-center">Recursos</th>
                                             <th scope="col" class="text-center">Estado</th>
-                                            <th scope="col" class="text-center">Acciones</th>
+                                            <th scope="col" class="text-center col-admin-only">Acciones</th>
                                         </tr>
                                     </thead>
                                     <tbody id="lista-categorias"></tbody>
@@ -310,35 +434,35 @@
                 </div>
             </section>
 
-            <!-- TAB 3: ÁREAS -->
+            <!-- TAB 4: SEDES EN HUANCAYO -->
             <section class="tab-pane fade" id="panel-areas" role="tabpanel">
                 <div class="row g-4">
-                    <aside class="col-lg-4">
+                    <aside class="col-lg-4 d-none" id="col-form-area">
                         <div class="card glass-card p-4">
                             <div class="d-flex justify-content-between align-items-center mb-3">
-                                <h2 class="h4 mb-0 fw-bold" id="titulo-form-area">Nueva Área</h2>
+                                <h2 class="h4 mb-0 fw-bold" id="titulo-form-area">Nueva Sede</h2>
                                 <span class="badge bg-primary-subtle text-primary" id="modo-form-area">Registrar</span>
                             </div>
-                            <form id="form-area" aria-label="Formulario de áreas">
+                            <form id="form-area" aria-label="Formulario de sedes en Huancayo">
                                 <input type="hidden" id="area-id">
                                 <div class="mb-3">
-                                    <label for="area-nombre" class="form-label">Nombre del Área *</label>
-                                    <input type="text" id="area-nombre" class="form-control input-animado"
-                                           placeholder="Ej. Seguridad Informática" maxlength="80" required>
+                                    <label for="area-nombre" class="form-label">Institución o Centro *</label>
+                                    <input type="text" id="area-nombre" class="form-control"
+                                           placeholder="Ej. I.E. Nuestra Señora de Cocharcas" maxlength="80" required>
                                 </div>
                                 <div class="mb-3">
-                                    <label for="area-ubicacion" class="form-label">Ubicación *</label>
-                                    <input type="text" id="area-ubicacion" class="form-control input-animado"
-                                           placeholder="Ej. Sede Central - Piso 2" maxlength="120" required>
+                                    <label for="area-ubicacion" class="form-label">Dirección / Distrito (Huancayo) *</label>
+                                    <input type="text" id="area-ubicacion" class="form-control"
+                                           placeholder="Ej. Av. Calmell del Solar, Huancayo" maxlength="120" required>
                                 </div>
                                 <div class="mb-3">
                                     <label for="area-responsable" class="form-label">Responsable *</label>
-                                    <input type="text" id="area-responsable" class="form-control input-animado"
-                                           placeholder="Ej. David Culqui" maxlength="100" required>
+                                    <input type="text" id="area-responsable" class="form-control"
+                                           placeholder="Ej. Prof. Carmen Salas" maxlength="100" required>
                                 </div>
                                 <div class="d-flex gap-2">
                                     <button type="submit" class="btn btn-primary flex-grow-1 fw-bold btn-animado" id="btn-guardar-area">
-                                        Guardar Área
+                                        Guardar Sede
                                     </button>
                                     <button type="button" class="btn btn-outline-secondary d-none" id="btn-cancelar-area">
                                         Cancelar
@@ -348,19 +472,19 @@
                         </div>
                     </aside>
 
-                    <article class="col-lg-8">
+                    <article class="col-lg-12" id="col-tabla-areas">
                         <div class="card glass-card p-4">
-                            <h2 class="h4 mb-3 fw-bold">Áreas y Ubicaciones</h2>
+                            <h2 class="h4 mb-3 fw-bold">Sedes Educativas y Centros de Acopio — Huancayo</h2>
                             <div class="table-responsive">
-                                <table class="table table-hover align-middle" aria-label="Tabla de áreas">
+                                <table class="table table-hover align-middle" aria-label="Tabla de sedes beneficiarias en Huancayo">
                                     <thead class="table-light">
                                         <tr>
                                             <th scope="col">ID</th>
-                                            <th scope="col">Área</th>
-                                            <th scope="col">Ubicación</th>
+                                            <th scope="col">Sede / Institución</th>
+                                            <th scope="col">Ubicación en Huancayo</th>
                                             <th scope="col">Responsable</th>
-                                            <th scope="col" class="text-center">Activos</th>
-                                            <th scope="col" class="text-center">Acciones</th>
+                                            <th scope="col" class="text-center">Recursos</th>
+                                            <th scope="col" class="text-center col-admin-only">Acciones</th>
                                         </tr>
                                     </thead>
                                     <tbody id="lista-areas"></tbody>
@@ -368,6 +492,37 @@
                             </div>
                         </div>
                     </article>
+                </div>
+            </section>
+
+            <!-- TAB 5: AUDITORÍA DE SEGURIDAD (SOLO ROLE_ADMIN) -->
+            <section class="tab-pane fade" id="panel-auditoria" role="tabpanel">
+                <div class="card glass-card p-4">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                        <div>
+                            <h2 class="h4 mb-0 fw-bold">Bitácora de Auditoría y Seguridad (No Repudio)</h2>
+                            <small class="text-muted">Registro en tiempo real de accesos, bloqueos 403/IDOR y cambios de inventario (solo Administrador)</small>
+                        </div>
+                        <button type="button" class="btn btn-sm btn-outline-primary" id="btn-refrescar-auditoria">
+                            Actualizar bitácora
+                        </button>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle small" aria-label="Bitácora de auditoría de seguridad">
+                            <thead class="table-light">
+                                <tr>
+                                    <th scope="col">Fecha y Hora</th>
+                                    <th scope="col">Usuario</th>
+                                    <th scope="col">Rol</th>
+                                    <th scope="col">Evento</th>
+                                    <th scope="col">Recurso</th>
+                                    <th scope="col">Detalle</th>
+                                    <th scope="col">IP</th>
+                                </tr>
+                            </thead>
+                            <tbody id="lista-auditoria"></tbody>
+                        </table>
+                    </div>
                 </div>
             </section>
         </div>

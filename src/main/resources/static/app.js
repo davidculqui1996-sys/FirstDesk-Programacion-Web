@@ -1,20 +1,38 @@
-const API = {
-    activos: '/api/activos',
-    categorias: '/api/categorias',
-    areas: '/api/areas'
-};
+/**
+ * Cliente frontend de FirstDesk Social - Huancayo.
+ * Implementa protección contra XSS (escapeHtml), envío automático del token CSRF (X-XSRF-TOKEN),
+ * delegación de eventos sin scripts inline (cumplimiento CSP) y adaptación dinámica por rol RBAC.
+ */
 
-const state = {
+const estadoApp = {
+    usuario: null,
     page: 0,
+    size: 10,
     totalPages: 1,
+    sortBy: 'id',
+    direction: 'asc',
     categorias: [],
     areas: [],
-    debounceTimer: null
+    activosPagina: [],
+    activosDisponibles: [],
+    solicitudes: []
 };
 
-function escapeHtml(text) {
-    if (text === null || text === undefined) return '';
-    return String(text)
+let debounceTimer = null;
+
+function obtenerCookie(nombre) {
+    const partes = document.cookie.split(';').map(c => c.trim());
+    for (const parte of partes) {
+        if (parte.startsWith(nombre + '=')) {
+            return decodeURIComponent(parte.substring(nombre.length + 1));
+        }
+    }
+    return '';
+}
+
+function escapeHtml(texto) {
+    if (texto === null || texto === undefined) return '';
+    return String(texto)
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
@@ -22,162 +40,324 @@ function escapeHtml(text) {
         .replace(/'/g, '&#39;');
 }
 
-function formatMoney(value) {
-    return Number(value || 0).toLocaleString('en-US', { style: 'currency', currency: 'USD' });
+function esAdmin() {
+    return estadoApp.usuario && estadoApp.usuario.rol === 'ROLE_ADMIN';
+}
+
+function puedeGestionarInventario() {
+    return estadoApp.usuario && (
+        estadoApp.usuario.rol === 'ROLE_ADMIN' ||
+        estadoApp.usuario.rol === 'ROLE_VOLUNTARIO'
+    );
 }
 
 function mostrarAlerta(mensaje, tipo = 'success') {
-    const box = document.getElementById('alerta-global');
-    box.className = `alert alert-${tipo} shadow-sm`;
-    box.textContent = mensaje;
-    box.classList.remove('d-none');
-    clearTimeout(box._timeout);
-    box._timeout = setTimeout(() => box.classList.add('d-none'), 4000);
+    const alerta = document.getElementById('alerta-global');
+    alerta.className = `alert alert-${tipo} shadow-sm`;
+    alerta.textContent = mensaje;
+    alerta.classList.remove('d-none');
+    clearTimeout(alerta._timer);
+    alerta._timer = setTimeout(() => alerta.classList.add('d-none'), 5000);
 }
 
-async function apiFetch(url, options = {}) {
+async function fetchJson(url, options = {}) {
+    const method = (options.method || 'GET').toUpperCase();
+    const headers = Object.assign({ 'Accept': 'application/json' }, options.headers || {});
+    if (options.body && !headers['Content-Type']) {
+        headers['Content-Type'] = 'application/json';
+    }
+    if (method !== 'GET' && method !== 'HEAD') {
+        headers['X-XSRF-TOKEN'] = obtenerCookie('XSRF-TOKEN');
+    }
+
     const res = await fetch(url, {
-        headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
-        ...options
+        ...options,
+        method,
+        credentials: 'same-origin',
+        headers
     });
+
+    if (res.status === 401) {
+        window.location.href = '/login.html';
+        throw new Error('Sesión expirada.');
+    }
     if (res.status === 204) return null;
+
     const data = await res.json().catch(() => null);
     if (!res.ok) {
-        throw new Error((data && (data.mensaje || data.error)) || `Error HTTP ${res.status}`);
+        throw new Error(data?.mensaje || `Error HTTP ${res.status}`);
     }
     return data;
 }
 
-document.addEventListener('DOMContentLoaded', async () => {
-    configurarEventos();
-    try {
-        await Promise.all([cargarCategorias(), cargarAreas()]);
-        await Promise.all([cargarEstadisticas(), cargarActivos()]);
-    } catch (err) {
-        mostrarAlerta(`Error al conectar con la API: ${err.message}`, 'danger');
+function aplicarPreferenciasAccesibilidad() {
+    if (localStorage.getItem('fds_texto_grande') === '1') {
+        document.body.classList.add('modo-texto-grande');
     }
-});
-
-function configurarEventos() {
-    document.getElementById('form-activo').addEventListener('submit', guardarActivo);
-    document.getElementById('btn-cancelar-activo').addEventListener('click', cancelarEdicionActivo);
-
-    document.getElementById('form-categoria').addEventListener('submit', guardarCategoria);
-    document.getElementById('btn-cancelar-categoria').addEventListener('click', cancelarEdicionCategoria);
-
-    document.getElementById('form-area').addEventListener('submit', guardarArea);
-    document.getElementById('btn-cancelar-area').addEventListener('click', cancelarEdicionArea);
-
-    document.getElementById('filtro-q').addEventListener('input', () => {
-        clearTimeout(state.debounceTimer);
-        state.debounceTimer = setTimeout(() => {
-            state.page = 0;
-            cargarActivos();
-        }, 250);
-    });
-
-    ['filtro-categoria', 'filtro-area', 'filtro-estado', 'filtro-size', 'filtro-sort'].forEach(id => {
-        document.getElementById(id).addEventListener('change', () => {
-            state.page = 0;
-            cargarActivos();
-        });
-    });
-
-    document.getElementById('btn-limpiar-filtros').addEventListener('click', () => {
-        document.getElementById('filtro-q').value = '';
-        document.getElementById('filtro-categoria').value = '';
-        document.getElementById('filtro-area').value = '';
-        document.getElementById('filtro-estado').value = '';
-        document.getElementById('filtro-size').value = '10';
-        document.getElementById('filtro-sort').value = 'id,asc';
-        state.page = 0;
-        cargarActivos();
-    });
-
-    document.getElementById('btn-prev-page').addEventListener('click', () => {
-        if (state.page > 0) {
-            state.page--;
-            cargarActivos();
-        }
-    });
-
-    document.getElementById('btn-next-page').addEventListener('click', () => {
-        if (state.page + 1 < state.totalPages) {
-            state.page++;
-            cargarActivos();
-        }
-    });
+    if (localStorage.getItem('fds_alto_contraste') === '1') {
+        document.body.classList.add('modo-alto-contraste');
+    }
 }
 
+function configurarPermisosInterfaz() {
+    const u = estadoApp.usuario;
+    document.getElementById('topbar-usuario').textContent = `${u.nombreCompleto} (${u.username}) · ${u.distrito}`;
+    document.getElementById('topbar-rol').textContent = u.rolEtiqueta;
+
+    // Formulario de activos: visible solo para ADMIN y VOLUNTARIO
+    if (puedeGestionarInventario()) {
+        document.getElementById('col-form-activo').classList.remove('d-none');
+        document.getElementById('col-tabla-activos').className = 'col-lg-8';
+    } else {
+        document.getElementById('col-form-activo').classList.add('d-none');
+        document.getElementById('col-tabla-activos').className = 'col-lg-12';
+    }
+
+    // Catálogos maestros y Auditoría de Seguridad: solo ADMIN
+    if (esAdmin()) {
+        document.getElementById('col-form-categoria').classList.remove('d-none');
+        document.getElementById('col-tabla-categorias').className = 'col-lg-8';
+        document.getElementById('col-form-area').classList.remove('d-none');
+        document.getElementById('col-tabla-areas').className = 'col-lg-8';
+        document.getElementById('tab-auditoria-item').classList.remove('d-none');
+    } else {
+        document.querySelectorAll('.col-admin-only').forEach(el => el.classList.add('d-none'));
+    }
+
+    if (u.rol === 'ROLE_BENEFICIARIO') {
+        document.getElementById('titulo-tabla-solicitudes').textContent = 'Mis Solicitudes de Préstamo';
+        document.getElementById('sol-distrito').value = u.distrito || 'Huancayo';
+    } else {
+        document.getElementById('titulo-tabla-solicitudes').textContent = 'Gestión de Préstamos en Huancayo';
+    }
+
+    // Fecha por defecto de devolución (+30 días)
+    const fechaSug = new Date();
+    fechaSug.setDate(fechaSug.getDate() + 30);
+    document.getElementById('sol-devolucion').value = fechaSug.toISOString().split('T')[0];
+}
+
+// ============================================================================
+// CARGA DE MÉTRICAS E IMPACTO SOCIAL
+// ============================================================================
 async function cargarEstadisticas() {
-    const stats = await apiFetch(`${API.activos}/estadisticas`);
-    document.getElementById('kpi-total').textContent = stats.totalActivos.toLocaleString('es-PE');
-    document.getElementById('kpi-catalogos').textContent = `${stats.totalCategorias} categorías · ${stats.totalAreas} áreas`;
-    document.getElementById('kpi-operativos').textContent = stats.operativos.toLocaleString('es-PE');
-    document.getElementById('kpi-mantenimiento').textContent = stats.enMantenimiento.toLocaleString('es-PE');
-    document.getElementById('kpi-baja').textContent = `De baja: ${stats.deBaja.toLocaleString('es-PE')}`;
-    document.getElementById('kpi-inversion').textContent = formatMoney(stats.inversionTotalUsd);
+    try {
+        const stats = await fetchJson('/api/activos/estadisticas');
+        document.getElementById('kpi-total').textContent = stats.totalActivos;
+        document.getElementById('kpi-catalogos').textContent = `${stats.totalCategorias} categorías · ${stats.totalAreas} sedes`;
+        document.getElementById('kpi-disponibles').textContent = stats.disponibles;
+        document.getElementById('kpi-reacond').textContent = `En reacond.: ${stats.enReacondicionamiento} · De baja: ${stats.deBaja}`;
+        document.getElementById('kpi-prestamo').textContent = stats.enPrestamo;
+        document.getElementById('kpi-solicitudes').textContent = `Pendientes: ${stats.solicitudesPendientes} · Devueltos: ${stats.prestamosDevueltos}`;
+        const ahorro = Number(stats.ahorroSocialUsd || 0).toLocaleString('en-US', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        });
+        document.getElementById('kpi-ahorro').textContent = `$${ahorro}`;
+        document.getElementById('kpi-beneficiarios').textContent = `${stats.beneficiariosRegistrados} beneficiarios registrados`;
+    } catch (err) {
+        console.error('Error cargando estadísticas:', err);
+    }
 }
 
 // ============================================================================
-// CRUD ACTIVOS TI
+// CATEGORÍAS Y SEDES HUANCAYO
 // ============================================================================
+async function cargarCategorias() {
+    const categorias = await fetchJson('/api/categorias');
+    estadoApp.categorias = categorias;
+
+    const selectForm = document.getElementById('activo-categoria');
+    const selectFiltro = document.getElementById('filtro-categoria');
+    const valForm = selectForm.value;
+    const valFiltro = selectFiltro.value;
+
+    const opts = categorias.map(c => `<option value="${c.id}">${escapeHtml(c.nombre)}</option>`).join('');
+    selectForm.innerHTML = `<option value="">Seleccione...</option>${opts}`;
+    selectFiltro.innerHTML = `<option value="">Todas las categorías</option>${opts}`;
+    selectForm.value = valForm;
+    selectFiltro.value = valFiltro;
+
+    const tbody = document.getElementById('lista-categorias');
+    if (categorias.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="text-center text-muted py-3">Sin categorías registradas</td></tr>`;
+        return;
+    }
+
+    tbody.innerHTML = categorias.map(c => `
+        <tr>
+            <td>${c.id}</td>
+            <td class="fw-semibold">${escapeHtml(c.nombre)}</td>
+            <td class="small text-muted">${escapeHtml(c.descripcion || '-')}</td>
+            <td class="text-center"><span class="badge bg-secondary">${c.totalActivos}</span></td>
+            <td class="text-center">
+                <span class="badge ${c.activo ? 'bg-success' : 'bg-secondary'}">${c.activo ? 'Activa' : 'Inactiva'}</span>
+            </td>
+            ${esAdmin() ? `
+            <td class="text-center">
+                <button type="button" class="btn btn-sm btn-outline-primary me-1" data-action="editar-cat" data-id="${c.id}">Editar</button>
+                <button type="button" class="btn btn-sm btn-outline-danger" data-action="eliminar-cat" data-id="${c.id}">Eliminar</button>
+            </td>` : ''}
+        </tr>
+    `).join('');
+}
+
+async function cargarAreas() {
+    const areas = await fetchJson('/api/areas');
+    estadoApp.areas = areas;
+
+    const selectForm = document.getElementById('activo-area');
+    const selectFiltro = document.getElementById('filtro-area');
+    const valForm = selectForm.value;
+    const valFiltro = selectFiltro.value;
+
+    const opts = areas.map(a => `<option value="${a.id}">${escapeHtml(a.nombre)}</option>`).join('');
+    selectForm.innerHTML = `<option value="">Seleccione...</option>${opts}`;
+    selectFiltro.innerHTML = `<option value="">Todas las sedes</option>${opts}`;
+    selectForm.value = valForm;
+    selectFiltro.value = valFiltro;
+
+    const tbody = document.getElementById('lista-areas');
+    if (areas.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="text-center text-muted py-3">Sin sedes registradas</td></tr>`;
+        return;
+    }
+
+    tbody.innerHTML = areas.map(a => `
+        <tr>
+            <td>${a.id}</td>
+            <td class="fw-semibold">${escapeHtml(a.nombre)}</td>
+            <td class="small">${escapeHtml(a.ubicacion)}</td>
+            <td class="small text-muted">${escapeHtml(a.responsable)}</td>
+            <td class="text-center"><span class="badge bg-secondary">${a.totalActivos}</span></td>
+            ${esAdmin() ? `
+            <td class="text-center">
+                <button type="button" class="btn btn-sm btn-outline-primary me-1" data-action="editar-area" data-id="${a.id}">Editar</button>
+                <button type="button" class="btn btn-sm btn-outline-danger" data-action="eliminar-area" data-id="${a.id}">Eliminar</button>
+            </td>` : ''}
+        </tr>
+    `).join('');
+}
+
+// ============================================================================
+// INVENTARIO SOLIDARIO (ACTIVOS)
+// ============================================================================
+function claseBadgeEstado(estado) {
+    if (estado === 'Disponible') return 'badge-estado badge-disponible';
+    if (estado === 'En Préstamo') return 'badge-estado badge-prestamo';
+    if (estado === 'En Reacondicionamiento') return 'badge-estado badge-reacondicionamiento';
+    return 'badge-estado badge-baja';
+}
+
 async function cargarActivos() {
+    const params = new URLSearchParams({
+        page: estadoApp.page,
+        size: estadoApp.size,
+        sortBy: estadoApp.sortBy,
+        direction: estadoApp.direction
+    });
+
     const q = document.getElementById('filtro-q').value.trim();
-    const categoriaId = document.getElementById('filtro-categoria').value;
+    const catId = document.getElementById('filtro-categoria').value;
     const areaId = document.getElementById('filtro-area').value;
     const estado = document.getElementById('filtro-estado').value;
-    const size = document.getElementById('filtro-size').value;
-    const [sortBy, direction] = document.getElementById('filtro-sort').value.split(',');
 
-    const params = new URLSearchParams({ page: state.page, size, sortBy, direction });
     if (q) params.set('q', q);
-    if (categoriaId) params.set('categoriaId', categoriaId);
+    if (catId) params.set('categoriaId', catId);
     if (areaId) params.set('areaId', areaId);
     if (estado) params.set('estado', estado);
 
-    const data = await apiFetch(`${API.activos}?${params.toString()}`);
+    const data = await fetchJson(`/api/activos?${params.toString()}`);
+    estadoApp.activosPagina = data.content || [];
+    estadoApp.totalPages = Math.max(data.totalPages || 1, 1);
+
+    document.getElementById('resumen-paginacion').textContent =
+        `Mostrando ${estadoApp.activosPagina.length} de ${data.totalElements} recursos`;
+    document.getElementById('texto-pagina').textContent =
+        `Página ${data.number + 1} de ${estadoApp.totalPages}`;
+    document.getElementById('btn-prev-page').disabled = data.first;
+    document.getElementById('btn-next-page').disabled = data.last;
+
     const tbody = document.getElementById('lista-activos');
-    tbody.innerHTML = '';
-
-    const items = data.content || [];
-    state.totalPages = Math.max(data.totalPages || 1, 1);
-
-    if (items.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-4">No se encontraron activos.</td></tr>';
-    } else {
-        items.forEach(a => {
-            const tr = document.createElement('tr');
-            const badgeClass = a.estado === 'Operativo'
-                ? 'badge-operativo'
-                : a.estado === 'En Mantenimiento' ? 'badge-mantenimiento' : 'badge-baja';
-
-            tr.innerHTML = `
-                <td class="fw-semibold text-primary">${escapeHtml(a.codigoPatrimonial)}</td>
-                <td>
-                    <div class="fw-semibold">${escapeHtml(a.equipo)}</div>
-                    <small class="text-muted">${escapeHtml(a.marca)} ${a.numeroSerie ? '· ' + escapeHtml(a.numeroSerie) : ''}</small>
-                </td>
-                <td><span class="badge bg-secondary-subtle text-dark">${escapeHtml(a.categoriaNombre)}</span></td>
-                <td class="small">${escapeHtml(a.areaNombre)}</td>
-                <td><span class="${badgeClass}">${escapeHtml(a.estado)}</span></td>
-                <td class="text-end fw-semibold">${formatMoney(a.costoUsd)}</td>
-                <td class="text-center text-nowrap">
-                    <button class="btn btn-warning btn-sm me-1" onclick="editarActivo(${a.id})">Editar</button>
-                    <button class="btn btn-danger btn-sm" onclick="eliminarActivo(${a.id})">Eliminar</button>
-                </td>
-            `;
-            tbody.appendChild(tr);
-        });
+    if (estadoApp.activosPagina.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" class="text-center text-muted py-4">No se encontraron recursos con los filtros aplicados.</td></tr>`;
+        return;
     }
 
-    const total = data.totalElements ?? items.length;
-    const inicio = total === 0 ? 0 : (state.page * Number(size)) + 1;
-    const fin = Math.min((state.page + 1) * Number(size), total);
-    document.getElementById('resumen-paginacion').textContent = `Mostrando ${inicio}–${fin} de ${total} registros`;
-    document.getElementById('texto-pagina').textContent = `Página ${state.page + 1} de ${state.totalPages}`;
-    document.getElementById('btn-prev-page').disabled = state.page === 0;
-    document.getElementById('btn-next-page').disabled = (state.page + 1) >= state.totalPages;
+    tbody.innerHTML = estadoApp.activosPagina.map(a => {
+        const botones = [];
+        if (a.estado === 'Disponible') {
+            botones.push(`<button type="button" class="btn btn-sm btn-success" data-action="prestar-activo" data-id="${a.id}">Solicitar</button>`);
+        }
+        if (puedeGestionarInventario()) {
+            botones.push(`<button type="button" class="btn btn-sm btn-outline-primary" data-action="editar-activo" data-id="${a.id}">Editar</button>`);
+        }
+        if (esAdmin()) {
+            botones.push(`<button type="button" class="btn btn-sm btn-outline-danger" data-action="eliminar-activo" data-id="${a.id}">Eliminar</button>`);
+        }
+        const accionesHtml = botones.length > 0
+            ? `<div class="d-flex justify-content-center gap-1 flex-wrap">${botones.join('')}</div>`
+            : '<span class="small text-muted">—</span>';
+
+        return `
+            <tr>
+                <td class="fw-semibold text-nowrap">${escapeHtml(a.codigoPatrimonial)}</td>
+                <td>
+                    <div class="fw-semibold">${escapeHtml(a.equipo)}</div>
+                    <small class="text-muted">${escapeHtml(a.marca)}${a.observaciones ? ' · ' + escapeHtml(a.observaciones) : ''}</small>
+                </td>
+                <td class="small">${escapeHtml(a.categoriaNombre)}</td>
+                <td class="small">${escapeHtml(a.areaNombre)}</td>
+                <td><span class="${claseBadgeEstado(a.estado)}">${escapeHtml(a.estado)}</span></td>
+                <td class="text-end text-nowrap">$${Number(a.costoUsd || 0).toFixed(2)}</td>
+                <td class="text-center">${accionesHtml}</td>
+            </tr>
+        `;
+    }).join('');
+}
+
+async function cargarSelectorDisponibles() {
+    const data = await fetchJson('/api/activos?estado=Disponible&size=100&page=0&sortBy=id&direction=asc');
+    estadoApp.activosDisponibles = data.content || [];
+    const sel = document.getElementById('sol-activo');
+    const actual = sel.value;
+    sel.innerHTML = `<option value="">Seleccione un recurso disponible...</option>` +
+        estadoApp.activosDisponibles.map(a =>
+            `<option value="${a.id}">${escapeHtml(a.codigoPatrimonial)} — ${escapeHtml(a.equipo)} (${escapeHtml(a.areaNombre)})</option>`
+        ).join('');
+    if (actual) sel.value = actual;
+}
+
+function editarActivo(id) {
+    const a = estadoApp.activosPagina.find(item => item.id === id);
+    if (!a) return;
+    document.getElementById('activo-id').value = a.id;
+    document.getElementById('activo-codigo').value = a.codigoPatrimonial;
+    document.getElementById('activo-marca').value = a.marca;
+    document.getElementById('activo-equipo').value = a.equipo;
+    document.getElementById('activo-categoria').value = a.categoriaId;
+    document.getElementById('activo-area').value = a.areaId;
+    document.getElementById('activo-estado').value = a.estado;
+    document.getElementById('activo-costo').value = a.costoUsd;
+    document.getElementById('activo-serie').value = a.numeroSerie || '';
+    document.getElementById('activo-fecha').value = a.fechaAdquisicion || '';
+    document.getElementById('activo-obs').value = a.observaciones || '';
+
+    document.getElementById('titulo-form-activo').textContent = `Editar ${a.codigoPatrimonial}`;
+    document.getElementById('modo-form-activo').textContent = 'Actualizando';
+    document.getElementById('btn-guardar-activo').textContent = 'Actualizar Recurso';
+    document.getElementById('btn-cancelar-activo').classList.remove('d-none');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function resetFormActivo() {
+    document.getElementById('form-activo').reset();
+    document.getElementById('activo-id').value = '';
+    document.getElementById('activo-costo').value = '0.00';
+    document.getElementById('titulo-form-activo').textContent = 'Nuevo Recurso';
+    document.getElementById('modo-form-activo').textContent = 'Registrar';
+    document.getElementById('btn-guardar-activo').textContent = 'Registrar Recurso';
+    document.getElementById('btn-cancelar-activo').classList.add('d-none');
 }
 
 async function guardarActivo(e) {
@@ -185,104 +365,179 @@ async function guardarActivo(e) {
     const id = document.getElementById('activo-id').value;
     const payload = {
         codigoPatrimonial: document.getElementById('activo-codigo').value.trim(),
-        equipo: document.getElementById('activo-equipo').value.trim(),
         marca: document.getElementById('activo-marca').value.trim(),
-        numeroSerie: document.getElementById('activo-serie').value.trim() || null,
-        estado: document.getElementById('activo-estado').value,
-        costoUsd: Number(document.getElementById('activo-costo').value || 0),
-        fechaAdquisicion: document.getElementById('activo-fecha').value || null,
+        equipo: document.getElementById('activo-equipo').value.trim(),
         categoriaId: Number(document.getElementById('activo-categoria').value),
         areaId: Number(document.getElementById('activo-area').value),
+        estado: document.getElementById('activo-estado').value,
+        costoUsd: Number(document.getElementById('activo-costo').value),
+        numeroSerie: document.getElementById('activo-serie').value.trim() || null,
+        fechaAdquisicion: document.getElementById('activo-fecha').value || null,
         observaciones: document.getElementById('activo-obs').value.trim() || null
     };
 
     try {
         if (id) {
-            await apiFetch(`${API.activos}/${id}`, { method: 'PUT', body: JSON.stringify(payload) });
-            mostrarAlerta('Activo actualizado correctamente.');
+            await fetchJson(`/api/activos/${id}`, { method: 'PUT', body: JSON.stringify(payload) });
+            mostrarAlerta('Recurso solidario actualizado correctamente.');
         } else {
-            await apiFetch(API.activos, { method: 'POST', body: JSON.stringify(payload) });
-            mostrarAlerta('Activo registrado correctamente.');
+            await fetchJson('/api/activos', { method: 'POST', body: JSON.stringify(payload) });
+            mostrarAlerta('Nuevo recurso solidario registrado en el catálogo.');
         }
-        cancelarEdicionActivo();
-        await Promise.all([cargarActivos(), cargarEstadisticas(), cargarCategorias(), cargarAreas()]);
+        resetFormActivo();
+        await refrescarTodo();
     } catch (err) {
         mostrarAlerta(err.message, 'danger');
     }
-}
-
-async function editarActivo(id) {
-    try {
-        const a = await apiFetch(`${API.activos}/${id}`);
-        document.getElementById('activo-id').value = a.id;
-        document.getElementById('activo-codigo').value = a.codigoPatrimonial || '';
-        document.getElementById('activo-equipo').value = a.equipo || '';
-        document.getElementById('activo-marca').value = a.marca || '';
-        document.getElementById('activo-serie').value = a.numeroSerie || '';
-        document.getElementById('activo-estado').value = a.estado || 'Operativo';
-        document.getElementById('activo-costo').value = a.costoUsd ?? 0;
-        document.getElementById('activo-fecha').value = a.fechaAdquisicion || '';
-        document.getElementById('activo-categoria').value = a.categoriaId;
-        document.getElementById('activo-area').value = a.areaId;
-        document.getElementById('activo-obs').value = a.observaciones || '';
-
-        document.getElementById('titulo-form-activo').textContent = `Editar Activo #${a.id}`;
-        document.getElementById('modo-form-activo').textContent = 'Editar';
-        document.getElementById('modo-form-activo').className = 'badge bg-warning text-dark';
-        document.getElementById('btn-guardar-activo').textContent = 'Actualizar Activo';
-        document.getElementById('btn-cancelar-activo').classList.remove('d-none');
-    } catch (err) {
-        mostrarAlerta(err.message, 'danger');
-    }
-}
-
-function cancelarEdicionActivo() {
-    document.getElementById('form-activo').reset();
-    document.getElementById('activo-id').value = '';
-    document.getElementById('titulo-form-activo').textContent = 'Nuevo Activo';
-    document.getElementById('modo-form-activo').textContent = 'Registrar';
-    document.getElementById('modo-form-activo').className = 'badge bg-primary-subtle text-primary';
-    document.getElementById('btn-guardar-activo').textContent = 'Registrar Activo';
-    document.getElementById('btn-cancelar-activo').classList.add('d-none');
 }
 
 async function eliminarActivo(id) {
-    if (!confirm('¿Deseas eliminar este activo?')) return;
+    if (!confirm('¿Desea eliminar este recurso solidario del inventario?')) return;
     try {
-        await apiFetch(`${API.activos}/${id}`, { method: 'DELETE' });
-        mostrarAlerta('Activo eliminado correctamente.', 'warning');
-        await Promise.all([cargarActivos(), cargarEstadisticas(), cargarCategorias(), cargarAreas()]);
+        await fetchJson(`/api/activos/${id}`, { method: 'DELETE' });
+        mostrarAlerta('Recurso eliminado correctamente.', 'warning');
+        await refrescarTodo();
     } catch (err) {
         mostrarAlerta(err.message, 'danger');
     }
 }
 
 // ============================================================================
-// CRUD CATEGORÍAS
+// SOLICITUDES DE PRÉSTAMO SOLIDARIO
 // ============================================================================
-async function cargarCategorias() {
-    const categorias = await apiFetch(API.categorias);
-    state.categorias = categorias;
-    poblarSelect('activo-categoria', categorias, 'Seleccione...');
-    poblarSelect('filtro-categoria', categorias, 'Todas las categorías');
+function claseBadgeSolicitud(estado) {
+    if (estado === 'Pendiente') return 'badge-estado badge-pendiente';
+    if (estado === 'Aprobada') return 'badge-estado badge-aprobada';
+    if (estado === 'Devuelta') return 'badge-estado badge-devuelta';
+    return 'badge-estado badge-rechazada';
+}
 
-    const tbody = document.getElementById('lista-categorias');
-    tbody.innerHTML = '';
-    categorias.forEach(c => {
-        const tr = document.createElement('tr');
-        tr.innerHTML = `
-            <td>${c.id}</td>
-            <td class="fw-semibold">${escapeHtml(c.nombre)}</td>
-            <td class="small text-muted">${escapeHtml(c.descripcion || '—')}</td>
-            <td class="text-center"><span class="badge bg-info-subtle text-dark">${c.totalActivos}</span></td>
-            <td class="text-center"><span class="${c.activo ? 'badge-operativo' : 'badge-baja'}">${c.activo ? 'Activa' : 'Inactiva'}</span></td>
-            <td class="text-center text-nowrap">
-                <button class="btn btn-warning btn-sm me-1" onclick="editarCategoria(${c.id})">Editar</button>
-                <button class="btn btn-danger btn-sm" onclick="eliminarCategoria(${c.id})">Eliminar</button>
-            </td>
+async function cargarSolicitudes() {
+    const estado = document.getElementById('filtro-estado-sol').value;
+    const url = estado ? `/api/solicitudes?estado=${encodeURIComponent(estado)}` : '/api/solicitudes';
+    const lista = await fetchJson(url);
+    estadoApp.solicitudes = lista;
+
+    const tbody = document.getElementById('lista-solicitudes');
+    if (lista.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" class="text-center text-muted py-4">No hay solicitudes registradas.</td></tr>`;
+        return;
+    }
+
+    tbody.innerHTML = lista.map(s => {
+        const botones = [];
+        if (puedeGestionarInventario()) {
+            if (s.estado === 'Pendiente') {
+                botones.push(`<button type="button" class="btn btn-sm btn-success" data-action="aprobar-sol" data-id="${s.id}">Aprobar</button>`);
+                botones.push(`<button type="button" class="btn btn-sm btn-outline-danger" data-action="rechazar-sol" data-id="${s.id}">Rechazar</button>`);
+            } else if (s.estado === 'Aprobada') {
+                botones.push(`<button type="button" class="btn btn-sm btn-primary" data-action="devolver-sol" data-id="${s.id}">Devolver</button>`);
+            }
+        }
+        if ((estadoApp.usuario.id === s.usuarioId && s.estado === 'Pendiente') || (esAdmin() && s.estado !== 'Aprobada')) {
+            botones.push(`<button type="button" class="btn btn-sm btn-outline-secondary" data-action="cancelar-sol" data-id="${s.id}">Cancelar</button>`);
+        }
+
+        const accionesHtml = botones.length > 0
+            ? `<div class="d-flex justify-content-center gap-1 flex-wrap">${botones.join('')}</div>`
+            : '<span class="small text-muted">—</span>';
+
+        return `
+            <tr>
+                <td class="fw-semibold">#${s.id}</td>
+                <td>
+                    <div class="fw-semibold">${escapeHtml(s.codigoPatrimonial)}</div>
+                    <small class="text-muted">${escapeHtml(s.equipo)}</small>
+                </td>
+                <td>
+                    <div class="fw-semibold">${escapeHtml(s.solicitanteNombre)}</div>
+                    <small class="text-muted">${escapeHtml(s.institucionEducativa)}</small>
+                    <div class="small fst-italic text-secondary">${escapeHtml(s.motivo)}</div>
+                </td>
+                <td class="small">${escapeHtml(s.distrito)}</td>
+                <td>
+                    <span class="${claseBadgeSolicitud(s.estado)}">${escapeHtml(s.estado)}</span>
+                    ${s.observacionGestion ? `<div class="small text-muted mt-1">${escapeHtml(s.observacionGestion)}</div>` : ''}
+                </td>
+                <td class="small text-nowrap">${escapeHtml(s.fechaDevolucionEstimada)}</td>
+                <td class="text-center">${accionesHtml}</td>
+            </tr>
         `;
-        tbody.appendChild(tr);
-    });
+    }).join('');
+}
+
+async function crearSolicitud(e) {
+    e.preventDefault();
+    const payload = {
+        activoId: Number(document.getElementById('sol-activo').value),
+        institucionEducativa: document.getElementById('sol-ie').value.trim(),
+        distrito: document.getElementById('sol-distrito').value,
+        fechaDevolucionEstimada: document.getElementById('sol-devolucion').value,
+        motivo: document.getElementById('sol-motivo').value.trim()
+    };
+
+    try {
+        await fetchJson('/api/solicitudes', { method: 'POST', body: JSON.stringify(payload) });
+        document.getElementById('form-solicitud').reset();
+        const fechaSug = new Date();
+        fechaSug.setDate(fechaSug.getDate() + 30);
+        document.getElementById('sol-devolucion').value = fechaSug.toISOString().split('T')[0];
+        mostrarAlerta('Solicitud de préstamo solidario registrada correctamente.');
+        await refrescarTodo();
+    } catch (err) {
+        mostrarAlerta(err.message, 'danger');
+    }
+}
+
+async function cambiarEstadoSolicitud(id, nuevoEstado) {
+    const observacion = prompt(`Observación para marcar solicitud #${id} como "${nuevoEstado}" (opcional):`, '') ?? '';
+    try {
+        await fetchJson(`/api/solicitudes/${id}/estado`, {
+            method: 'PATCH',
+            body: JSON.stringify({ estado: nuevoEstado, observacionGestion: observacion })
+        });
+        mostrarAlerta(`Solicitud #${id} actualizada a "${nuevoEstado}".`);
+        await refrescarTodo();
+    } catch (err) {
+        mostrarAlerta(err.message, 'danger');
+    }
+}
+
+async function cancelarSolicitud(id) {
+    if (!confirm(`¿Desea cancelar/eliminar la solicitud #${id}?`)) return;
+    try {
+        await fetchJson(`/api/solicitudes/${id}`, { method: 'DELETE' });
+        mostrarAlerta(`Solicitud #${id} cancelada.`, 'warning');
+        await refrescarTodo();
+    } catch (err) {
+        mostrarAlerta(err.message, 'danger');
+    }
+}
+
+// ============================================================================
+// CATEGORÍAS Y SEDES (CRUD ADMIN)
+// ============================================================================
+function editarCategoria(id) {
+    const c = estadoApp.categorias.find(item => item.id === id);
+    if (!c) return;
+    document.getElementById('categoria-id').value = c.id;
+    document.getElementById('categoria-nombre').value = c.nombre;
+    document.getElementById('categoria-desc').value = c.descripcion || '';
+    document.getElementById('categoria-activo').checked = Boolean(c.activo);
+    document.getElementById('titulo-form-categoria').textContent = `Editar Categoría #${c.id}`;
+    document.getElementById('modo-form-categoria').textContent = 'Actualizando';
+    document.getElementById('btn-guardar-categoria').textContent = 'Actualizar Categoría';
+    document.getElementById('btn-cancelar-categoria').classList.remove('d-none');
+}
+
+function resetFormCategoria() {
+    document.getElementById('form-categoria').reset();
+    document.getElementById('categoria-id').value = '';
+    document.getElementById('categoria-activo').checked = true;
+    document.getElementById('titulo-form-categoria').textContent = 'Nueva Categoría';
+    document.getElementById('modo-form-categoria').textContent = 'Registrar';
+    document.getElementById('btn-guardar-categoria').textContent = 'Guardar Categoría';
+    document.getElementById('btn-cancelar-categoria').classList.add('d-none');
 }
 
 async function guardarCategoria(e) {
@@ -295,81 +550,50 @@ async function guardarCategoria(e) {
     };
     try {
         if (id) {
-            await apiFetch(`${API.categorias}/${id}`, { method: 'PUT', body: JSON.stringify(payload) });
+            await fetchJson(`/api/categorias/${id}`, { method: 'PUT', body: JSON.stringify(payload) });
             mostrarAlerta('Categoría actualizada correctamente.');
         } else {
-            await apiFetch(API.categorias, { method: 'POST', body: JSON.stringify(payload) });
+            await fetchJson('/api/categorias', { method: 'POST', body: JSON.stringify(payload) });
             mostrarAlerta('Categoría registrada correctamente.');
         }
-        cancelarEdicionCategoria();
-        await Promise.all([cargarCategorias(), cargarEstadisticas(), cargarActivos()]);
+        resetFormCategoria();
+        await refrescarTodo();
     } catch (err) {
         mostrarAlerta(err.message, 'danger');
     }
-}
-
-function editarCategoria(id) {
-    const c = state.categorias.find(item => item.id === id);
-    if (!c) return;
-    document.getElementById('categoria-id').value = c.id;
-    document.getElementById('categoria-nombre').value = c.nombre;
-    document.getElementById('categoria-desc').value = c.descripcion || '';
-    document.getElementById('categoria-activo').checked = Boolean(c.activo);
-    document.getElementById('titulo-form-categoria').textContent = `Editar Categoría #${c.id}`;
-    document.getElementById('modo-form-categoria').textContent = 'Editar';
-    document.getElementById('modo-form-categoria').className = 'badge bg-warning text-dark';
-    document.getElementById('btn-guardar-categoria').textContent = 'Actualizar Categoría';
-    document.getElementById('btn-cancelar-categoria').classList.remove('d-none');
-}
-
-function cancelarEdicionCategoria() {
-    document.getElementById('form-categoria').reset();
-    document.getElementById('categoria-id').value = '';
-    document.getElementById('categoria-activo').checked = true;
-    document.getElementById('titulo-form-categoria').textContent = 'Nueva Categoría';
-    document.getElementById('modo-form-categoria').textContent = 'Registrar';
-    document.getElementById('modo-form-categoria').className = 'badge bg-primary-subtle text-primary';
-    document.getElementById('btn-guardar-categoria').textContent = 'Guardar Categoría';
-    document.getElementById('btn-cancelar-categoria').classList.add('d-none');
 }
 
 async function eliminarCategoria(id) {
-    if (!confirm('¿Deseas eliminar esta categoría?')) return;
+    if (!confirm('¿Desea eliminar esta categoría?')) return;
     try {
-        await apiFetch(`${API.categorias}/${id}`, { method: 'DELETE' });
-        mostrarAlerta('Categoría eliminada correctamente.', 'warning');
-        await Promise.all([cargarCategorias(), cargarEstadisticas()]);
+        await fetchJson(`/api/categorias/${id}`, { method: 'DELETE' });
+        mostrarAlerta('Categoría eliminada.', 'warning');
+        await refrescarTodo();
     } catch (err) {
         mostrarAlerta(err.message, 'danger');
     }
 }
 
-// ============================================================================
-// CRUD ÁREAS
-// ============================================================================
-async function cargarAreas() {
-    const areas = await apiFetch(API.areas);
-    state.areas = areas;
-    poblarSelect('activo-area', areas, 'Seleccione...');
-    poblarSelect('filtro-area', areas, 'Todas las áreas');
+function editarArea(id) {
+    const a = estadoApp.areas.find(item => item.id === id);
+    if (!a) return;
+    document.getElementById('area-id').value = a.id;
+    document.getElementById('area-nombre').value = a.nombre;
+    document.getElementById('area-ubicacion').value = a.ubicacion;
+    document.getElementById('area-responsable').value = a.responsable;
+    document.getElementById('titulo-form-area').textContent = `Editar Sede #${a.id}`;
+    document.getElementById('modo-form-area').textContent = 'Actualizando';
+    document.getElementById('btn-guardar-area').textContent = 'Actualizar Sede';
+    document.getElementById('btn-cancelar-area').classList.remove('d-none');
+}
 
-    const tbody = document.getElementById('lista-areas');
-    tbody.innerHTML = '';
-    areas.forEach(ar => {
-        const tr = document.createElement('tr');
-        tr.innerHTML = `
-            <td>${ar.id}</td>
-            <td class="fw-semibold">${escapeHtml(ar.nombre)}</td>
-            <td class="small">${escapeHtml(ar.ubicacion)}</td>
-            <td class="small">${escapeHtml(ar.responsable)}</td>
-            <td class="text-center"><span class="badge bg-info-subtle text-dark">${ar.totalActivos}</span></td>
-            <td class="text-center text-nowrap">
-                <button class="btn btn-warning btn-sm me-1" onclick="editarArea(${ar.id})">Editar</button>
-                <button class="btn btn-danger btn-sm" onclick="eliminarArea(${ar.id})">Eliminar</button>
-            </td>
-        `;
-        tbody.appendChild(tr);
-    });
+function resetFormArea() {
+    document.getElementById('form-area').reset();
+    document.getElementById('area-id').value = '';
+    document.getElementById('titulo-form-area').textContent = 'Nueva Sede';
+    document.getElementById('modo-form-area').textContent = 'Registrar';
+    document.getElementById('btn-guardar-area').textContent = 'Guardar Sede';
+    document.getElementById('btn-cancelar-area').classList.add('d-none');
 }
 
 async function guardarArea(e) {
@@ -382,63 +606,202 @@ async function guardarArea(e) {
     };
     try {
         if (id) {
-            await apiFetch(`${API.areas}/${id}`, { method: 'PUT', body: JSON.stringify(payload) });
-            mostrarAlerta('Área actualizada correctamente.');
+            await fetchJson(`/api/areas/${id}`, { method: 'PUT', body: JSON.stringify(payload) });
+            mostrarAlerta('Sede actualizada correctamente.');
         } else {
-            await apiFetch(API.areas, { method: 'POST', body: JSON.stringify(payload) });
-            mostrarAlerta('Área registrada correctamente.');
+            await fetchJson('/api/areas', { method: 'POST', body: JSON.stringify(payload) });
+            mostrarAlerta('Sede registrada correctamente.');
         }
-        cancelarEdicionArea();
-        await Promise.all([cargarAreas(), cargarEstadisticas(), cargarActivos()]);
+        resetFormArea();
+        await refrescarTodo();
     } catch (err) {
         mostrarAlerta(err.message, 'danger');
     }
-}
-
-function editarArea(id) {
-    const ar = state.areas.find(item => item.id === id);
-    if (!ar) return;
-    document.getElementById('area-id').value = ar.id;
-    document.getElementById('area-nombre').value = ar.nombre;
-    document.getElementById('area-ubicacion').value = ar.ubicacion;
-    document.getElementById('area-responsable').value = ar.responsable;
-    document.getElementById('titulo-form-area').textContent = `Editar Área #${ar.id}`;
-    document.getElementById('modo-form-area').textContent = 'Editar';
-    document.getElementById('modo-form-area').className = 'badge bg-warning text-dark';
-    document.getElementById('btn-guardar-area').textContent = 'Actualizar Área';
-    document.getElementById('btn-cancelar-area').classList.remove('d-none');
-}
-
-function cancelarEdicionArea() {
-    document.getElementById('form-area').reset();
-    document.getElementById('area-id').value = '';
-    document.getElementById('titulo-form-area').textContent = 'Nueva Área';
-    document.getElementById('modo-form-area').textContent = 'Registrar';
-    document.getElementById('modo-form-area').className = 'badge bg-primary-subtle text-primary';
-    document.getElementById('btn-guardar-area').textContent = 'Guardar Área';
-    document.getElementById('btn-cancelar-area').classList.add('d-none');
 }
 
 async function eliminarArea(id) {
-    if (!confirm('¿Deseas eliminar esta área?')) return;
+    if (!confirm('¿Desea eliminar esta sede?')) return;
     try {
-        await apiFetch(`${API.areas}/${id}`, { method: 'DELETE' });
-        mostrarAlerta('Área eliminada correctamente.', 'warning');
-        await Promise.all([cargarAreas(), cargarEstadisticas()]);
+        await fetchJson(`/api/areas/${id}`, { method: 'DELETE' });
+        mostrarAlerta('Sede eliminada.', 'warning');
+        await refrescarTodo();
     } catch (err) {
         mostrarAlerta(err.message, 'danger');
     }
 }
 
-function poblarSelect(selectId, items, placeholder) {
-    const select = document.getElementById(selectId);
-    const valorActual = select.value;
-    select.innerHTML = `<option value="">${escapeHtml(placeholder)}</option>`;
-    items.forEach(item => {
-        const opt = document.createElement('option');
-        opt.value = item.id;
-        opt.textContent = item.nombre;
-        select.appendChild(opt);
-    });
-    if (valorActual) select.value = valorActual;
+// ============================================================================
+// BITÁCORA DE AUDITORÍA (SOLO ROLE_ADMIN)
+// ============================================================================
+function claseEventoAuditoria(evento) {
+    if (!evento) return 'badge-audit-ok';
+    if (evento.includes('BLOQUEADO') || evento.includes('403') || evento.includes('FALLIDO')) {
+        return 'badge-audit-danger';
+    }
+    if (evento.includes('ELIMINAR') || evento.includes('ELIMINADA')) {
+        return 'badge-audit-warn';
+    }
+    return 'badge-audit-ok';
 }
+
+async function cargarAuditoria() {
+    if (!esAdmin()) return;
+    const registros = await fetchJson('/api/auditoria');
+    const tbody = document.getElementById('lista-auditoria');
+    if (registros.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" class="text-center text-muted py-3">Sin eventos registrados.</td></tr>`;
+        return;
+    }
+    tbody.innerHTML = registros.map(r => {
+        const fecha = r.fechaHora ? r.fechaHora.replace('T', ' ').substring(0, 19) : '';
+        return `
+            <tr>
+                <td class="text-nowrap">${escapeHtml(fecha)}</td>
+                <td class="fw-semibold">${escapeHtml(r.usuario)}</td>
+                <td><span class="badge bg-secondary-subtle text-dark">${escapeHtml(r.rol)}</span></td>
+                <td><span class="badge ${claseEventoAuditoria(r.evento)}">${escapeHtml(r.evento)}</span></td>
+                <td class="text-nowrap"><code>${escapeHtml(r.recurso || '')}</code></td>
+                <td>${escapeHtml(r.detalle || '')}</td>
+                <td class="text-nowrap text-muted">${escapeHtml(r.ipOrigen || '')}</td>
+            </tr>
+        `;
+    }).join('');
+}
+
+async function refrescarTodo() {
+    const tareas = [
+        cargarEstadisticas(),
+        cargarCategorias(),
+        cargarAreas(),
+        cargarActivos(),
+        cargarSelectorDisponibles(),
+        cargarSolicitudes()
+    ];
+    if (esAdmin()) {
+        tareas.push(cargarAuditoria());
+    }
+    await Promise.all(tareas);
+}
+
+async function cerrarSesion() {
+    try {
+        await fetchJson('/api/auth/logout', { method: 'POST' });
+    } catch {
+        // Redirigir de todos modos
+    }
+    window.location.href = '/login.html';
+}
+
+// ============================================================================
+// INICIALIZACIÓN Y DELEGACIÓN DE EVENTOS (SIN INLINE HANDLERS)
+// ============================================================================
+document.addEventListener('DOMContentLoaded', async () => {
+    aplicarPreferenciasAccesibilidad();
+
+    try {
+        estadoApp.usuario = await fetchJson('/api/auth/me');
+    } catch {
+        window.location.href = '/login.html';
+        return;
+    }
+
+    configurarPermisosInterfaz();
+    await refrescarTodo();
+
+    // Accesibilidad y sesión
+    document.getElementById('btn-texto-grande').addEventListener('click', () => {
+        const activo = document.body.classList.toggle('modo-texto-grande');
+        localStorage.setItem('fds_texto_grande', activo ? '1' : '0');
+    });
+    document.getElementById('btn-alto-contraste').addEventListener('click', () => {
+        const activo = document.body.classList.toggle('modo-alto-contraste');
+        localStorage.setItem('fds_alto_contraste', activo ? '1' : '0');
+    });
+    document.getElementById('btn-cerrar-sesion').addEventListener('click', cerrarSesion);
+
+    // Formularios
+    document.getElementById('form-activo').addEventListener('submit', guardarActivo);
+    document.getElementById('btn-cancelar-activo').addEventListener('click', resetFormActivo);
+    document.getElementById('form-solicitud').addEventListener('submit', crearSolicitud);
+    document.getElementById('form-categoria').addEventListener('submit', guardarCategoria);
+    document.getElementById('btn-cancelar-categoria').addEventListener('click', resetFormCategoria);
+    document.getElementById('form-area').addEventListener('submit', guardarArea);
+    document.getElementById('btn-cancelar-area').addEventListener('click', resetFormArea);
+
+    // Filtros y paginación
+    document.getElementById('filtro-q').addEventListener('input', () => {
+        clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(() => { estadoApp.page = 0; cargarActivos(); }, 250);
+    });
+    ['filtro-categoria', 'filtro-area', 'filtro-estado'].forEach(id => {
+        document.getElementById(id).addEventListener('change', () => { estadoApp.page = 0; cargarActivos(); });
+    });
+    document.getElementById('filtro-size').addEventListener('change', e => {
+        estadoApp.size = Number(e.target.value);
+        estadoApp.page = 0;
+        cargarActivos();
+    });
+    document.getElementById('filtro-sort').addEventListener('change', e => {
+        const [campo, dir] = e.target.value.split(',');
+        estadoApp.sortBy = campo;
+        estadoApp.direction = dir;
+        estadoApp.page = 0;
+        cargarActivos();
+    });
+    document.getElementById('btn-limpiar-filtros').addEventListener('click', () => {
+        document.getElementById('filtro-q').value = '';
+        document.getElementById('filtro-categoria').value = '';
+        document.getElementById('filtro-area').value = '';
+        document.getElementById('filtro-estado').value = '';
+        estadoApp.page = 0;
+        cargarActivos();
+    });
+    document.getElementById('btn-prev-page').addEventListener('click', () => {
+        if (estadoApp.page > 0) { estadoApp.page--; cargarActivos(); }
+    });
+    document.getElementById('btn-next-page').addEventListener('click', () => {
+        if (estadoApp.page + 1 < estadoApp.totalPages) { estadoApp.page++; cargarActivos(); }
+    });
+    document.getElementById('filtro-estado-sol').addEventListener('change', cargarSolicitudes);
+    document.getElementById('btn-refrescar-auditoria').addEventListener('click', cargarAuditoria);
+
+    // Delegación segura de eventos en tablas
+    document.getElementById('lista-activos').addEventListener('click', e => {
+        const btn = e.target.closest('button[data-action]');
+        if (!btn) return;
+        const id = Number(btn.dataset.id);
+        if (btn.dataset.action === 'editar-activo') editarActivo(id);
+        if (btn.dataset.action === 'eliminar-activo') eliminarActivo(id);
+        if (btn.dataset.action === 'prestar-activo') {
+            document.getElementById('sol-activo').value = String(id);
+            bootstrap.Tab.getOrCreateInstance(document.getElementById('tab-solicitudes-btn')).show();
+            document.getElementById('sol-ie').focus();
+        }
+    });
+
+    document.getElementById('lista-solicitudes').addEventListener('click', e => {
+        const btn = e.target.closest('button[data-action]');
+        if (!btn) return;
+        const id = Number(btn.dataset.id);
+        if (btn.dataset.action === 'aprobar-sol') cambiarEstadoSolicitud(id, 'Aprobada');
+        if (btn.dataset.action === 'rechazar-sol') cambiarEstadoSolicitud(id, 'Rechazada');
+        if (btn.dataset.action === 'devolver-sol') cambiarEstadoSolicitud(id, 'Devuelta');
+        if (btn.dataset.action === 'cancelar-sol') cancelarSolicitud(id);
+    });
+
+    document.getElementById('lista-categorias').addEventListener('click', e => {
+        const btn = e.target.closest('button[data-action]');
+        if (!btn) return;
+        const id = Number(btn.dataset.id);
+        if (btn.dataset.action === 'editar-cat') editarCategoria(id);
+        if (btn.dataset.action === 'eliminar-cat') eliminarCategoria(id);
+    });
+
+    document.getElementById('lista-areas').addEventListener('click', e => {
+        const btn = e.target.closest('button[data-action]');
+        if (!btn) return;
+        const id = Number(btn.dataset.id);
+        if (btn.dataset.action === 'editar-area') editarArea(id);
+        if (btn.dataset.action === 'eliminar-area') eliminarArea(id);
+    });
+});

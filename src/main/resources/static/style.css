@@ -1,52 +1,136 @@
-/* Variables principales del proyecto FirstDesk Web */
+/* Variables principales - FirstDesk Social Huancayo (Diseño responsive y accesible WCAG 2.1) */
 :root {
-    --primary-color: #0d6efd;
-    --primary-hover: #0b5ed7;
-    --bg-gradient-1: #0f274c;
-    --bg-gradient-2: #1e4b8f;
-    --glass-bg: rgba(255, 255, 255, 0.94);
-    --terminal-bg: #101828;
-    --terminal-text: #7ef7b6;
+    --primary-color: #0f5f9c;
+    --primary-hover: #0a4978;
+    --accent-social: #15803d;
+    --bg-gradient-1: #0b2545;
+    --bg-gradient-2: #164e63;
+    --glass-bg: rgba(255, 255, 255, 0.96);
+    --text-main: #1e293b;
+    --text-muted: #526071;
 }
 
 body {
     background: linear-gradient(135deg, var(--bg-gradient-1), var(--bg-gradient-2));
     min-height: 100vh;
     font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    color: var(--text-main);
 }
 
-/* Estilo Glassmorphism para los contenedores */
+/* Accesibilidad: Ampliación tipográfica para usuarios con distintos niveles tecnológicos o baja visión */
+body.modo-texto-grande {
+    font-size: 1.12rem;
+}
+
+body.modo-texto-grande .btn,
+body.modo-texto-grande .form-control,
+body.modo-texto-grande .form-select,
+body.modo-texto-grande table {
+    font-size: 1.05rem;
+}
+
+/* Accesibilidad: Modo de Alto Contraste (WCAG AAA) */
+body.modo-alto-contraste {
+    background: #000000 !important;
+    color: #ffffff !important;
+}
+
+body.modo-alto-contraste .glass-card {
+    background: #111111 !important;
+    color: #ffffff !important;
+    border: 2px solid #facc15 !important;
+}
+
+body.modo-alto-contraste .table {
+    color: #ffffff !important;
+    --bs-table-bg: #111111;
+    --bs-table-color: #ffffff;
+    --bs-table-hover-bg: #1f2937;
+    --bs-table-hover-color: #ffffff;
+}
+
+body.modo-alto-contraste .table-light {
+    --bs-table-bg: #1e293b;
+    --bs-table-color: #facc15;
+}
+
+body.modo-alto-contraste .form-control,
+body.modo-alto-contraste .form-select {
+    background-color: #000000 !important;
+    color: #ffffff !important;
+    border: 2px solid #facc15 !important;
+}
+
+body.modo-alto-contraste .text-muted,
+body.modo-alto-contraste .kpi-label {
+    color: #e2e8f0 !important;
+}
+
+body.modo-alto-contraste .nav-pills .nav-link {
+    color: #facc15 !important;
+}
+
+body.modo-alto-contraste .nav-pills .nav-link.active {
+    background-color: #facc15 !important;
+    color: #000000 !important;
+}
+
+/* Contenedores tipo tarjeta */
 .glass-card {
     background: var(--glass-bg);
     border-radius: 14px;
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.14);
-    backdrop-filter: blur(10px);
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.16);
     border: 1px solid rgba(255, 255, 255, 0.25);
-    transition: transform 0.25s ease, box-shadow 0.25s ease;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
 
 .kpi-card:hover {
-    transform: translateY(-4px);
-    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.2);
+    transform: translateY(-3px);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.2);
 }
 
 .kpi-label {
     font-size: 0.78rem;
     text-transform: uppercase;
     letter-spacing: 0.04em;
-    color: #5c6b7a;
-    font-weight: 600;
+    color: var(--text-muted);
+    font-weight: 700;
 }
 
 .kpi-value {
-    font-size: 1.75rem;
+    font-size: 1.7rem;
     line-height: 1.2;
     margin: 4px 0;
 }
 
-/* Pestañas personalizadas */
+/* Enlace de salto para navegación por teclado (WCAG) */
+.skip-link {
+    position: absolute;
+    left: -999px;
+    top: 8px;
+    z-index: 1050;
+    background: #facc15;
+    color: #000;
+    padding: 8px 14px;
+    border-radius: 8px;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.skip-link:focus {
+    left: 12px;
+}
+
+/* Barra superior de sesión y accesibilidad */
+.topbar-social {
+    background: rgba(8, 25, 48, 0.55);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+    backdrop-filter: blur(8px);
+}
+
+/* Pestañas */
 .nav-pills .nav-link {
-    color: #1e3c72;
+    color: #164e63;
     border-radius: 10px;
     transition: background-color 0.2s ease, color 0.2s ease;
 }
@@ -54,65 +138,106 @@ body {
 .nav-pills .nav-link.active {
     background-color: var(--primary-color);
     color: #fff;
-    box-shadow: 0 4px 14px rgba(13, 110, 253, 0.35);
+    box-shadow: 0 4px 12px rgba(15, 95, 156, 0.35);
 }
 
-/* Micro-animaciones */
+/* Foco visible para accesibilidad por teclado */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+    outline: 3px solid #f59e0b !important;
+    outline-offset: 2px;
+}
+
 .btn-animado {
-    transition: transform 0.18s ease, box-shadow 0.18s ease;
+    transition: transform 0.16s ease, box-shadow 0.16s ease;
 }
 
 .btn-animado:hover {
     transform: translateY(-1px);
-    box-shadow: 0 4px 12px rgba(13, 110, 253, 0.28);
+    box-shadow: 0 4px 12px rgba(15, 95, 156, 0.28);
 }
 
-.input-animado:focus {
-    border-color: var(--primary-color);
-    box-shadow: 0 0 0 0.2rem rgba(13, 110, 253, 0.22);
+/* Badges de estado de inventario solidario */
+.badge-estado {
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    white-space: nowrap;
+    display: inline-block;
 }
 
-/* Badges de estado */
-.badge-operativo {
-    background-color: #198754;
+.badge-disponible {
+    background-color: #15803d;
     color: #fff;
-    padding: 4px 10px;
-    border-radius: 999px;
-    font-size: 0.78rem;
-    font-weight: 600;
-    white-space: nowrap;
 }
 
-.badge-mantenimiento {
-    background-color: #ffc107;
-    color: #1a1a1a;
-    padding: 4px 10px;
-    border-radius: 999px;
-    font-size: 0.78rem;
-    font-weight: 600;
-    white-space: nowrap;
+.badge-prestamo {
+    background-color: #0284c7;
+    color: #fff;
+}
+
+.badge-reacondicionamiento {
+    background-color: #eab308;
+    color: #111827;
 }
 
 .badge-baja {
-    background-color: #dc3545;
+    background-color: #dc2626;
     color: #fff;
-    padding: 4px 10px;
-    border-radius: 999px;
-    font-size: 0.78rem;
-    font-weight: 600;
-    white-space: nowrap;
 }
 
-/* Bloque terminal para EXPLAIN ANALYZE */
-.terminal-box {
-    background-color: var(--terminal-bg);
-    color: var(--terminal-text);
-    padding: 14px;
-    border-radius: 10px;
-    font-size: 0.8rem;
-    max-height: 290px;
-    overflow: auto;
-    margin-bottom: 0;
-    white-space: pre-wrap;
-    word-break: break-word;
+/* Badges de estado de solicitud */
+.badge-pendiente {
+    background-color: #f59e0b;
+    color: #111827;
+}
+
+.badge-aprobada {
+    background-color: #0284c7;
+    color: #fff;
+}
+
+.badge-devuelta {
+    background-color: #15803d;
+    color: #fff;
+}
+
+.badge-rechazada {
+    background-color: #dc2626;
+    color: #fff;
+}
+
+/* Badges de eventos de auditoría */
+.badge-audit-ok {
+    background-color: #dcfce7;
+    color: #166534;
+}
+
+.badge-audit-warn {
+    background-color: #fef3c7;
+    color: #92400e;
+}
+
+.badge-audit-danger {
+    background-color: #fee2e2;
+    color: #991b1b;
+}
+
+/* Tarjeta hero del Login */
+.login-shell {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    padding: 2rem 0;
+}
+
+.impact-stat-box {
+    background: rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    border-radius: 12px;
+    padding: 0.9rem 1rem;
 }
