@@ -10,7 +10,10 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
-@CrossOrigin(origins = "*")
+/**
+ * Controlador REST para categorías de recursos educativos y equipos TI solidarios.
+ * Lectura disponible para usuarios autenticados; escritura restringida a ROLE_ADMIN.
+ */
 @RestController
 @RequestMapping("/api/categorias")
 public class CategoriaController {

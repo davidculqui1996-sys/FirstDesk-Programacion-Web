@@ -10,7 +10,10 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
-@CrossOrigin(origins = "*")
+/**
+ * Controlador REST para sedes educativas y centros de acopio solidarios en Huancayo, Junín.
+ * Lectura disponible para usuarios autenticados; escritura restringida a ROLE_ADMIN.
+ */
 @RestController
 @RequestMapping("/api/areas")
 public class AreaController {

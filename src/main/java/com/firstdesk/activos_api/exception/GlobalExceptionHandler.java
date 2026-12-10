@@ -2,6 +2,7 @@ package com.firstdesk.activos_api.exception;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -12,12 +13,24 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+/**
+ * Manejador centralizado de errores HTTP.
+ * Evita exponer trazas internas (stack traces) al cliente para prevenir fuga de información (OWASP).
+ */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
     @ExceptionHandler(ResourceNotFoundException.class)
     public ResponseEntity<Map<String, Object>> handleNotFound(ResourceNotFoundException ex) {
         return build(HttpStatus.NOT_FOUND, ex.getMessage());
+    }
+
+    @ExceptionHandler({ForbiddenOperationException.class, AccessDeniedException.class})
+    public ResponseEntity<Map<String, Object>> handleForbidden(RuntimeException ex) {
+        String msg = ex.getMessage() != null && !ex.getMessage().isBlank()
+            ? ex.getMessage()
+            : "No tiene permisos para realizar esta operación.";
+        return build(HttpStatus.FORBIDDEN, msg);
     }
 
     @ExceptionHandler({BusinessRuleException.class, IllegalArgumentException.class})

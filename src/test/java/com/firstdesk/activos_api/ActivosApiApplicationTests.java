@@ -2,24 +2,50 @@ package com.firstdesk.activos_api;
 
 import com.firstdesk.activos_api.dto.*;
 import com.firstdesk.activos_api.exception.BusinessRuleException;
+import com.firstdesk.activos_api.model.SolicitudPrestamo;
+import com.firstdesk.activos_api.model.Usuario;
+import com.firstdesk.activos_api.repository.AuditoriaSeguridadRepository;
+import com.firstdesk.activos_api.repository.SolicitudPrestamoRepository;
+import com.firstdesk.activos_api.repository.UsuarioRepository;
 import com.firstdesk.activos_api.service.ActivoService;
 import com.firstdesk.activos_api.service.AreaService;
 import com.firstdesk.activos_api.service.CategoriaService;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.domain.Page;
+import org.springframework.http.MediaType;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.context.WebApplicationContext;
 
+import jakarta.servlet.http.Cookie;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.hamcrest.Matchers.containsString;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+/**
+ * Suite integral de pruebas CRUD, Impacto Social y Seguridad Web (Unidad 4 / Evaluación Final).
+ * Verifica: CRUD relacional, cifrado BCrypt, RBAC (Zero Trust), protección anti-IDOR,
+ * protección CSRF y cabeceras HTTP de seguridad (OWASP).
+ */
 @SpringBootTest
 @ActiveProfiles("test")
 class ActivosApiApplicationTests {
+
+    @Autowired
+    private WebApplicationContext context;
 
     @Autowired
     private CategoriaService categoriaService;
@@ -30,39 +56,288 @@ class ActivosApiApplicationTests {
     @Autowired
     private ActivoService activoService;
 
+    @Autowired
+    private UsuarioRepository usuarioRepository;
+
+    @Autowired
+    private SolicitudPrestamoRepository solicitudRepository;
+
+    @Autowired
+    private AuditoriaSeguridadRepository auditoriaRepository;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+
+    private MockMvc mockMvc;
+
+    @BeforeEach
+    void setupMockMvc() {
+        this.mockMvc = MockMvcBuilders.webAppContextSetup(context)
+            .apply(springSecurity())
+            .build();
+    }
+
+    private String obtenerTokenCsrfReal() throws Exception {
+        var res = mockMvc.perform(get("/login.html"))
+            .andExpect(status().isOk())
+            .andExpect(cookie().exists("XSRF-TOKEN"))
+            .andReturn();
+        return res.getResponse().getCookie("XSRF-TOKEN").getValue();
+    }
+
     @Test
-    void crudCompletoTresTablas() {
-        CategoriaDTO cat = categoriaService.crear(new CategoriaRequest("Servidores Test", "Infraestructura", true));
-        CategoriaDTO catEdit = categoriaService.actualizar(cat.id(), new CategoriaRequest("Servidores Core", "Actualizado", true));
-        assertThat(catEdit.nombre()).isEqualTo("Servidores Core");
+    void crudCompletoTresTablasYCifradoBcrypt() {
+        // Verifica que los usuarios iniciales usen hash BCrypt y nunca contraseñas en texto plano
+        Usuario admin = usuarioRepository.findByUsernameIgnoreCase("admin").orElseThrow();
+        assertThat(admin.getPasswordHash()).startsWith("$2a$");
+        assertThat(passwordEncoder.matches("AdminHy0#2026", admin.getPasswordHash())).isTrue();
+        assertThat(passwordEncoder.matches("claveIncorrecta", admin.getPasswordHash())).isFalse();
 
-        AreaDTO area = areaService.crear(new AreaRequest("TI Test", "Piso 2", "David Culqui"));
-        AreaDTO areaEdit = areaService.actualizar(area.id(), new AreaRequest("TI Infraestructura", "Data Center", "David Culqui"));
-        assertThat(areaEdit.nombre()).isEqualTo("TI Infraestructura");
+        // CRUD completo sobre categorías, sedes y recursos solidarios
+        CategoriaDTO cat = categoriaService.crear(new CategoriaRequest("Kits STEM Test", "Robótica escolar", true));
+        CategoriaDTO catEdit = categoriaService.actualizar(cat.id(), new CategoriaRequest("Kits STEM Huancayo", "Actualizado", true));
+        assertThat(catEdit.nombre()).isEqualTo("Kits STEM Huancayo");
 
-        ActivoDTO activo = activoService.crearActivo(new ActivoRequest(
-            "FD-TEST-01", "Servidor Dell PowerEdge R750", "Dell", "SN-001",
-            "Operativo", new BigDecimal("5200.00"), LocalDate.of(2025, 6, 15),
-            cat.id(), area.id(), "Prueba CRUD"
+        AreaDTO sede = areaService.crear(new AreaRequest("I.E. Piloto Huancayo", "Jr. Real 850, Huancayo", "Prof. Luis Tovar"));
+        AreaDTO sedeEdit = areaService.actualizar(sede.id(), new AreaRequest("I.E. Piloto El Tambo", "Av. Ferrocarril 500", "Prof. Luis Tovar"));
+        assertThat(sedeEdit.nombre()).isEqualTo("I.E. Piloto El Tambo");
+
+        ActivoDTO recurso = activoService.crearActivo(new ActivoRequest(
+            "FDS-TEST-01", "Kit Arduino Educativo Escolar", "Arduino", "SN-ARD-001",
+            "Disponible", new BigDecimal("85.00"), LocalDate.of(2026, 11, 10),
+            cat.id(), sede.id(), "Donación educativa"
         ));
-        ActivoDTO activoEdit = activoService.actualizarActivo(activo.id(), new ActivoRequest(
-            "FD-TEST-01", "Servidor Dell PowerEdge R750", "Dell", "SN-001",
-            "En Mantenimiento", new BigDecimal("5400.00"), LocalDate.of(2025, 6, 15),
-            cat.id(), area.id(), "En revisión"
+        ActivoDTO recursoEdit = activoService.actualizarActivo(recurso.id(), new ActivoRequest(
+            "FDS-TEST-01", "Kit Arduino Educativo Escolar", "Arduino", "SN-ARD-001",
+            "En Reacondicionamiento", new BigDecimal("90.00"), LocalDate.of(2026, 11, 10),
+            cat.id(), sede.id(), "Verificación de sensores"
         ));
-        assertThat(activoEdit.estado()).isEqualTo("En Mantenimiento");
+        assertThat(recursoEdit.estado()).isEqualTo("En Reacondicionamiento");
 
         assertThatThrownBy(() -> categoriaService.eliminar(cat.id()))
             .isInstanceOf(BusinessRuleException.class);
 
-        Page<ActivoDTO> pagina = activoService.buscarActivos("En Mantenimiento", cat.id(), area.id(), "servidor", 0, 10, "id", "asc");
+        Page<ActivoDTO> pagina = activoService.buscarActivos("En Reacondicionamiento", cat.id(), sede.id(), "kit", 0, 10, "id", "asc");
         assertThat(pagina.getTotalElements()).isEqualTo(1);
 
         EstadisticasDTO stats = activoService.obtenerEstadisticas();
         assertThat(stats.totalActivos()).isGreaterThanOrEqualTo(1);
 
-        activoService.eliminarActivo(activo.id());
+        activoService.eliminarActivo(recurso.id());
         categoriaService.eliminar(cat.id());
-        areaService.eliminar(area.id());
+        areaService.eliminar(sede.id());
+    }
+
+    @Test
+    void seguridadZeroTrustYCabecerasOwasp() throws Exception {
+        // Endpoint privado sin sesión -> 401 Unauthorized
+        mockMvc.perform(get("/api/activos"))
+            .andExpect(status().isUnauthorized());
+
+        // Endpoint público sin datos personales -> 200 OK + cabeceras OWASP
+        mockMvc.perform(get("/api/publico/resumen"))
+            .andExpect(status().isOk())
+            .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+            .andExpect(header().string("X-Frame-Options", "DENY"))
+            .andExpect(header().string("Referrer-Policy", "strict-origin-when-cross-origin"))
+            .andExpect(header().string("Content-Security-Policy", containsString("default-src 'self'")))
+            .andExpect(header().string("Permissions-Policy", containsString("camera=()")));
+    }
+
+    @Test
+    @WithMockUser(username = "estudiante", roles = {"BENEFICIARIO"})
+    void rbacBeneficiarioNoPuedeModificarInventarioNiVerAuditoria() throws Exception {
+        mockMvc.perform(get("/api/activos"))
+            .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/auditoria"))
+            .andExpect(status().isForbidden());
+
+        String token = obtenerTokenCsrfReal();
+        mockMvc.perform(delete("/api/activos/1")
+                .cookie(new Cookie("XSRF-TOKEN", token))
+                .header("X-XSRF-TOKEN", token))
+            .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(username = "voluntario", roles = {"VOLUNTARIO"})
+    void rbacVoluntarioNoPuedeEliminarRecursosNiVerAuditoria() throws Exception {
+        String token = obtenerTokenCsrfReal();
+        mockMvc.perform(delete("/api/activos/1")
+                .cookie(new Cookie("XSRF-TOKEN", token))
+                .header("X-XSRF-TOKEN", token))
+            .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/api/auditoria"))
+            .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(username = "admin", roles = {"ADMIN"})
+    void rbacAdminPuedeConsultarAuditoria() throws Exception {
+        mockMvc.perform(get("/api/auditoria"))
+            .andExpect(status().isOk());
+    }
+
+    @Test
+    @WithMockUser(username = "estudiante", roles = {"BENEFICIARIO"})
+    void proteccionAntiIdorEnSolicitudes() throws Exception {
+        // Buscamos la solicitud perteneciente a estudiante2 (Camila Huamán)
+        Usuario est2 = usuarioRepository.findByUsernameIgnoreCase("estudiante2").orElseThrow();
+        SolicitudPrestamo ajena = solicitudRepository.findAll().stream()
+            .filter(s -> s.getUsuario().getId().equals(est2.getId()))
+            .findFirst()
+            .orElseThrow();
+
+        // estudiante intenta ver o cancelar la solicitud de estudiante2 -> 403 Forbidden + registro IDOR_BLOQUEADO
+        mockMvc.perform(get("/api/solicitudes/" + ajena.getId()))
+            .andExpect(status().isForbidden());
+
+        String token = obtenerTokenCsrfReal();
+        mockMvc.perform(delete("/api/solicitudes/" + ajena.getId())
+                .cookie(new Cookie("XSRF-TOKEN", token))
+                .header("X-XSRF-TOKEN", token))
+            .andExpect(status().isForbidden());
+
+        assertThat(auditoriaRepository.countByEvento("IDOR_BLOQUEADO")).isGreaterThanOrEqualTo(1);
+    }
+
+    @Test
+    void proteccionCsrfYRegistroPublicoSeguro() throws Exception {
+        String payload = """
+            {
+              "username": "alumno.huancayo",
+              "password": "ClaveSegura2026",
+              "nombreCompleto": "Andrea Quispe Soto",
+              "email": "andrea.quispe@colegiohyo.edu.pe",
+              "distrito": "El Tambo"
+            }
+            """;
+
+        // Sin token CSRF -> bloqueado con 403 Forbidden
+        mockMvc.perform(post("/api/auth/registro")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(payload))
+            .andExpect(status().isForbidden());
+
+        // Con token CSRF real -> creado con ROLE_BENEFICIARIO forzado por el servidor
+        String token = obtenerTokenCsrfReal();
+        mockMvc.perform(post("/api/auth/registro")
+                .cookie(new Cookie("XSRF-TOKEN", token))
+                .header("X-XSRF-TOKEN", token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(payload))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.rol").value("ROLE_BENEFICIARIO"));
+    }
+
+    @Test
+    void cicloCompletoPrestamoSolidarioConControlDeRoles() throws Exception {
+        // Buscamos el recurso disponible sin solicitudes activas (FDS-HYO-003)
+        Page<ActivoDTO> disponibles = activoService.buscarActivos("Disponible", null, null, "FDS-HYO-003", 0, 5, "id", "asc");
+        Long activoId = disponibles.getContent().get(0).id();
+
+        String solPayload = """
+            {
+              "activoId": %d,
+              "institucionEducativa": "I.E. Túpac Amaru - Chilca",
+              "distrito": "Chilca",
+              "motivo": "Préstamo de router 4G para sesiones de estudio escolar en zona periurbana",
+              "fechaDevolucionEstimada": "%s"
+            }
+            """.formatted(activoId, LocalDate.now().plusDays(20));
+
+        String token = obtenerTokenCsrfReal();
+
+        // 1. El estudiante crea la solicitud
+        mockMvc.perform(post("/api/solicitudes")
+                .with(user("estudiante").roles("BENEFICIARIO"))
+                .cookie(new Cookie("XSRF-TOKEN", token))
+                .header("X-XSRF-TOKEN", token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(solPayload))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.estado").value("Pendiente"));
+
+        Long solicitudId = solicitudRepository.findAll().stream()
+            .filter(s -> s.getActivo().getId().equals(activoId) && "Pendiente".equals(s.getEstado()))
+            .findFirst()
+            .orElseThrow()
+            .getId();
+
+        // 2. El beneficiario NO puede aprobar su propia solicitud -> 403 Forbidden
+        mockMvc.perform(patch("/api/solicitudes/" + solicitudId + "/estado")
+                .with(user("estudiante").roles("BENEFICIARIO"))
+                .cookie(new Cookie("XSRF-TOKEN", token))
+                .header("X-XSRF-TOKEN", token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"estado\":\"Aprobada\",\"observacionGestion\":\"Autoaprobacion\"}"))
+            .andExpect(status().isForbidden());
+
+        // 3. El voluntario aprueba -> el recurso pasa automáticamente a "En Préstamo"
+        mockMvc.perform(patch("/api/solicitudes/" + solicitudId + "/estado")
+                .with(user("voluntario").roles("VOLUNTARIO"))
+                .cookie(new Cookie("XSRF-TOKEN", token))
+                .header("X-XSRF-TOKEN", token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"estado\":\"Aprobada\",\"observacionGestion\":\"Entregado con acta solidaria\"}"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.estado").value("Aprobada"));
+
+        assertThat(activoService.obtenerPorId(activoId).estado()).isEqualTo("En Préstamo");
+
+        // 4. El voluntario registra devolución -> el recurso vuelve automáticamente a "Disponible"
+        mockMvc.perform(patch("/api/solicitudes/" + solicitudId + "/estado")
+                .with(user("voluntario").roles("VOLUNTARIO"))
+                .cookie(new Cookie("XSRF-TOKEN", token))
+                .header("X-XSRF-TOKEN", token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"estado\":\"Devuelta\",\"observacionGestion\":\"Devuelto en buen estado\"}"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.estado").value("Devuelta"));
+
+        assertThat(activoService.obtenerPorId(activoId).estado()).isEqualTo("Disponible");
+    }
+
+    @Test
+    void flujoLoginExitosoYFallidoConRedireccionYAuditoria() throws Exception {
+        // Acceso a raíz sin sesión redirige a /login.html
+        mockMvc.perform(get("/"))
+            .andExpect(status().is3xxRedirection())
+            .andExpect(header().string("Location", "/login.html"));
+
+        // Carga de login.html entrega cookie CSRF XSRF-TOKEN para el cliente JS
+        var loginPageResult = mockMvc.perform(get("/login.html"))
+            .andExpect(status().isOk())
+            .andExpect(cookie().exists("XSRF-TOKEN"))
+            .andReturn();
+
+        String xsrfToken = loginPageResult.getResponse().getCookie("XSRF-TOKEN").getValue();
+
+        // Login fallido usando cookie real + cabecera X-XSRF-TOKEN -> 401 + evento LOGIN_FALLIDO
+        mockMvc.perform(post("/api/auth/login")
+                .cookie(new jakarta.servlet.http.Cookie("XSRF-TOKEN", xsrfToken))
+                .header("X-XSRF-TOKEN", xsrfToken)
+                .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                .param("username", "admin")
+                .param("password", "ClaveIncorrecta99"))
+            .andExpect(status().isUnauthorized())
+            .andExpect(jsonPath("$.status").value(401));
+
+        assertThat(auditoriaRepository.countByEvento("LOGIN_FALLIDO")).isGreaterThanOrEqualTo(1);
+
+        // Login exitoso con BCrypt + token CSRF real -> 200 OK + evento LOGIN_EXITOSO
+        mockMvc.perform(post("/api/auth/login")
+                .cookie(new jakarta.servlet.http.Cookie("XSRF-TOKEN", xsrfToken))
+                .header("X-XSRF-TOKEN", xsrfToken)
+                .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                .param("username", "admin")
+                .param("password", "AdminHy0#2026"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.ok").value(true))
+            .andExpect(jsonPath("$.rol").value("ROLE_ADMIN"));
+
+        assertThat(auditoriaRepository.countByEvento("LOGIN_EXITOSO")).isGreaterThanOrEqualTo(1);
     }
 }

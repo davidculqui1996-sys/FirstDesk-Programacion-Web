@@ -10,7 +10,10 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-@CrossOrigin(origins = "*")
+/**
+ * Controlador REST para el catálogo solidario de equipos TI y recursos educativos.
+ * Protegido mediante políticas RBAC en SecurityConfig y política de mismo origen (sin CORS wildcard '*').
+ */
 @RestController
 @RequestMapping("/api/activos")
 public class ActivoController {

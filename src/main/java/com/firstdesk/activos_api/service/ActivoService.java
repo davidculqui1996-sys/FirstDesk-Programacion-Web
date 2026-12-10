@@ -11,6 +11,8 @@ import com.firstdesk.activos_api.model.Categoria;
 import com.firstdesk.activos_api.repository.ActivoRepository;
 import com.firstdesk.activos_api.repository.AreaRepository;
 import com.firstdesk.activos_api.repository.CategoriaRepository;
+import com.firstdesk.activos_api.repository.SolicitudPrestamoRepository;
+import com.firstdesk.activos_api.repository.UsuarioRepository;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.cache.annotation.Caching;
@@ -23,21 +25,34 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 
+/**
+ * Servicio de negocio para el inventario de equipos TI y recursos educativos solidarios.
+ * Integra consultas JPA optimizadas, caché Redis e historial de auditoría.
+ */
 @Service
 public class ActivoService {
 
     private final ActivoRepository activoRepository;
     private final CategoriaRepository categoriaRepository;
     private final AreaRepository areaRepository;
+    private final SolicitudPrestamoRepository solicitudRepository;
+    private final UsuarioRepository usuarioRepository;
+    private final AuditoriaSeguridadService auditoriaService;
 
     public ActivoService(
         ActivoRepository activoRepository,
         CategoriaRepository categoriaRepository,
-        AreaRepository areaRepository
+        AreaRepository areaRepository,
+        SolicitudPrestamoRepository solicitudRepository,
+        UsuarioRepository usuarioRepository,
+        AuditoriaSeguridadService auditoriaService
     ) {
         this.activoRepository = activoRepository;
         this.categoriaRepository = categoriaRepository;
         this.areaRepository = areaRepository;
+        this.solicitudRepository = solicitudRepository;
+        this.usuarioRepository = usuarioRepository;
+        this.auditoriaService = auditoriaService;
     }
 
     @Transactional(readOnly = true)
@@ -68,7 +83,7 @@ public class ActivoService {
     @Transactional(readOnly = true)
     public ActivoDTO obtenerPorId(Long id) {
         return activoRepository.findDtoById(id)
-            .orElseThrow(() -> new ResourceNotFoundException("Activo no encontrado con ID: " + id));
+            .orElseThrow(() -> new ResourceNotFoundException("Recurso no encontrado con ID: " + id));
     }
 
     @Transactional
@@ -80,17 +95,24 @@ public class ActivoService {
     public ActivoDTO crearActivo(ActivoRequest request) {
         String codigo = request.codigoPatrimonial().trim().toUpperCase();
         if (activoRepository.existsByCodigoPatrimonialIgnoreCase(codigo)) {
-            throw new BusinessRuleException("Ya existe un activo con el código patrimonial: " + codigo);
+            throw new BusinessRuleException("Ya existe un recurso con el código de inventario: " + codigo);
         }
 
         Categoria categoria = categoriaRepository.findById(request.categoriaId())
             .orElseThrow(() -> new ResourceNotFoundException("Categoría no encontrada con ID: " + request.categoriaId()));
         Area area = areaRepository.findById(request.areaId())
-            .orElseThrow(() -> new ResourceNotFoundException("Área no encontrada con ID: " + request.areaId()));
+            .orElseThrow(() -> new ResourceNotFoundException("Sede no encontrada con ID: " + request.areaId()));
 
         Activo activo = new Activo();
         aplicarCampos(activo, request, codigo, categoria, area);
         Activo guardado = activoRepository.save(activo);
+
+        auditoriaService.registrarDesdeContexto(
+            "CREAR_RECURSO",
+            "/api/activos/" + guardado.getId(),
+            "Recurso registrado: " + codigo + " - " + guardado.getEquipo()
+        );
+
         return toDto(guardado, categoria, area);
     }
 
@@ -102,20 +124,27 @@ public class ActivoService {
     })
     public ActivoDTO actualizarActivo(Long id, ActivoRequest request) {
         Activo activo = activoRepository.findDetalleById(id)
-            .orElseThrow(() -> new ResourceNotFoundException("Activo no encontrado con ID: " + id));
+            .orElseThrow(() -> new ResourceNotFoundException("Recurso no encontrado con ID: " + id));
 
         String codigo = request.codigoPatrimonial().trim().toUpperCase();
         if (activoRepository.existsByCodigoPatrimonialIgnoreCaseAndIdNot(codigo, id)) {
-            throw new BusinessRuleException("Ya existe otro activo con el código patrimonial: " + codigo);
+            throw new BusinessRuleException("Ya existe otro recurso con el código de inventario: " + codigo);
         }
 
         Categoria categoria = categoriaRepository.findById(request.categoriaId())
             .orElseThrow(() -> new ResourceNotFoundException("Categoría no encontrada con ID: " + request.categoriaId()));
         Area area = areaRepository.findById(request.areaId())
-            .orElseThrow(() -> new ResourceNotFoundException("Área no encontrada con ID: " + request.areaId()));
+            .orElseThrow(() -> new ResourceNotFoundException("Sede no encontrada con ID: " + request.areaId()));
 
         aplicarCampos(activo, request, codigo, categoria, area);
         Activo actualizado = activoRepository.save(activo);
+
+        auditoriaService.registrarDesdeContexto(
+            "EDITAR_RECURSO",
+            "/api/activos/" + id,
+            "Recurso actualizado: " + codigo + " (" + actualizado.getEstado() + ")"
+        );
+
         return toDto(actualizado, categoria, area);
     }
 
@@ -126,30 +155,49 @@ public class ActivoService {
         @CacheEvict(value = "areas", allEntries = true)
     })
     public void eliminarActivo(Long id) {
-        if (!activoRepository.existsById(id)) {
-            throw new ResourceNotFoundException("Activo no encontrado con ID: " + id);
+        Activo activo = activoRepository.findById(id)
+            .orElseThrow(() -> new ResourceNotFoundException("Recurso no encontrado con ID: " + id));
+
+        if (solicitudRepository.existsByActivoId(id)) {
+            throw new BusinessRuleException(
+                "No se puede eliminar el recurso '" + activo.getCodigoPatrimonial()
+                    + "' porque tiene historial de solicitudes de préstamo asociadas."
+            );
         }
+
         activoRepository.deleteById(id);
+
+        auditoriaService.registrarDesdeContexto(
+            "ELIMINAR_RECURSO",
+            "/api/activos/" + id,
+            "Recurso eliminado: " + activo.getCodigoPatrimonial() + " - " + activo.getEquipo()
+        );
     }
 
     /**
-     * Estadísticas agregadas protegidas por caché NoSQL (Redis en Docker / SimpleCache en perfil local).
-     * Reduce 6 consultas SQL agregadas a 0 consultas en llamadas repetitivas.
+     * Métricas agregadas e indicadores de impacto social protegidos por caché Redis.
      */
     @Transactional(readOnly = true)
     @Cacheable(value = "estadisticasActivos", key = "'resumen'")
     public EstadisticasDTO obtenerEstadisticas() {
         long total = activoRepository.count();
-        long operativos = activoRepository.countByEstado("Operativo");
-        long mantenimiento = activoRepository.countByEstado("En Mantenimiento");
-        long baja = activoRepository.countByEstado("De Baja");
+        long disponibles = activoRepository.countByEstado("Disponible");
+        long enPrestamo = activoRepository.countByEstado("En Préstamo");
+        long enReacondicionamiento = activoRepository.countByEstado("En Reacondicionamiento");
+        long deBaja = activoRepository.countByEstado("De Baja");
+
         return new EstadisticasDTO(
             total,
-            operativos,
-            mantenimiento,
-            baja,
+            disponibles,
+            enPrestamo,
+            enReacondicionamiento,
+            deBaja,
             categoriaRepository.count(),
             areaRepository.count(),
+            solicitudRepository.countByEstado("Pendiente"),
+            solicitudRepository.countByEstado("Aprobada"),
+            solicitudRepository.countByEstado("Devuelta"),
+            usuarioRepository.countByRol("ROLE_BENEFICIARIO"),
             activoRepository.sumarInversionTotal(),
             activoRepository.resumenPorCategoria(),
             activoRepository.resumenPorArea()
