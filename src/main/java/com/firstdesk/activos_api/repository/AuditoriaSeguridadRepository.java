@@ -7,7 +7,7 @@ import org.springframework.stereotype.Repository;
 import java.util.List;
 
 /**
- * Repositorio JPA para la bitácora de auditoría de seguridad (principio de No Repudio).
+ * Repositorio JPA para consultar y almacenar eventos de auditoría.
  */
 @Repository
 public interface AuditoriaSeguridadRepository extends JpaRepository<AuditoriaSeguridad, Long> {

@@ -1,7 +1,5 @@
 -- ============================================================================
--- FirstDesk Social - Huancayo | Script de Inicialización PostgreSQL (EF / U4)
--- Plataforma Web Segura de Donación y Préstamo Solidario de Equipos TI y
--- Recursos Educativos para Estudiantes de Bajos Recursos en Huancayo, Junín.
+-- FirstDesk Social - Huancayo | Script de inicialización PostgreSQL
 -- Se ejecuta automáticamente al levantar Docker (docker compose up -d).
 -- ============================================================================
 
@@ -69,7 +67,7 @@ CREATE TABLE IF NOT EXISTS solicitudes_prestamo (
     actualizado_en TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
--- 6. Tabla: auditoria_seguridad (bitácora de No Repudio y monitoreo - Unidad 4)
+-- 6. Tabla: auditoria_seguridad (registro de eventos de acceso y cambios)
 CREATE TABLE IF NOT EXISTS auditoria_seguridad (
     id BIGSERIAL PRIMARY KEY,
     usuario VARCHAR(60) NOT NULL,
@@ -106,11 +104,7 @@ INSERT INTO areas (nombre, ubicacion, responsable) VALUES
     ('I.E. San Agustín de Cajas', 'Jr. Bolívar 230, San Agustín de Cajas', 'Prof. César Huamán')
 ON CONFLICT (nombre) DO NOTHING;
 
--- Usuarios iniciales con contraseñas cifradas mediante BCrypt (costo 10, sal única):
--- admin       -> AdminHy0#2026      (ROLE_ADMIN)
--- voluntario  -> Voluntario#2026    (ROLE_VOLUNTARIO)
--- estudiante  -> Estudiante#2026    (ROLE_BENEFICIARIO)
--- estudiante2 -> Estudiante#2026    (ROLE_BENEFICIARIO)
+-- Usuarios iniciales (contraseñas almacenadas únicamente como hash BCrypt)
 INSERT INTO usuarios (username, password_hash, nombre_completo, email, distrito, rol, activo) VALUES
     ('admin', '$2a$10$GvhXdRR6a011NohsYAw/dOcWxweYAOqxeuzTvKbfrA7t96BiG1EsC', 'David Culqui Flores', 'admin@firstdesksocial.org.pe', 'Huancayo', 'ROLE_ADMIN', TRUE),
     ('voluntario', '$2a$10$J2kvkewgmtv6Qzqg8ksAkex9AFC9N9Czy/VBtTqoWlrkhI7uz6QSe', 'Lucía Quispe Huamán', 'voluntario@firstdesksocial.org.pe', 'El Tambo', 'ROLE_VOLUNTARIO', TRUE),

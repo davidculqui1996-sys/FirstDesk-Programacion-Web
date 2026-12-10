@@ -36,9 +36,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 /**
- * Suite integral de pruebas CRUD, Impacto Social y Seguridad Web (Unidad 4 / Evaluación Final).
- * Verifica: CRUD relacional, cifrado BCrypt, RBAC (Zero Trust), protección anti-IDOR,
- * protección CSRF y cabeceras HTTP de seguridad (OWASP).
+ * Pruebas de integración para el CRUD, roles de acceso, préstamos y seguridad HTTP.
  */
 @SpringBootTest
 @ActiveProfiles("test")
@@ -90,7 +88,7 @@ class ActivosApiApplicationTests {
         // Verifica que los usuarios iniciales usen hash BCrypt y nunca contraseñas en texto plano
         Usuario admin = usuarioRepository.findByUsernameIgnoreCase("admin").orElseThrow();
         assertThat(admin.getPasswordHash()).startsWith("$2a$");
-        assertThat(passwordEncoder.matches("AdminHy0#2026", admin.getPasswordHash())).isTrue();
+        assertThat(passwordEncoder.matches(TestDataInitializer.TEST_ADMIN_PASS, admin.getPasswordHash())).isTrue();
         assertThat(passwordEncoder.matches("claveIncorrecta", admin.getPasswordHash())).isFalse();
 
         // CRUD completo sobre categorías, sedes y recursos solidarios
@@ -333,7 +331,7 @@ class ActivosApiApplicationTests {
                 .header("X-XSRF-TOKEN", xsrfToken)
                 .contentType(MediaType.APPLICATION_FORM_URLENCODED)
                 .param("username", "admin")
-                .param("password", "AdminHy0#2026"))
+                .param("password", TestDataInitializer.TEST_ADMIN_PASS))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.ok").value(true))
             .andExpect(jsonPath("$.rol").value("ROLE_ADMIN"));

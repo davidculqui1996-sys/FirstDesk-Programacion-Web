@@ -14,8 +14,7 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
- * Manejador centralizado de errores HTTP.
- * Evita exponer trazas internas (stack traces) al cliente para prevenir fuga de información (OWASP).
+ * Manejador global de errores HTTP con respuestas JSON estandarizadas.
  */
 @RestControllerAdvice
 public class GlobalExceptionHandler {

@@ -65,8 +65,7 @@ public class AuthService {
             throw new BusinessRuleException("El correo electrónico '" + email + "' ya se encuentra en uso.");
         }
 
-        // Principio Zero Trust / Prevención de Escalación de Privilegios:
-        // Todo registro público nace exclusivamente con ROLE_BENEFICIARIO y contraseña hasheada con BCrypt.
+        // Todo registro público se crea con rol beneficiario y contraseña hasheada con BCrypt
         Usuario nuevo = new Usuario(
             username,
             passwordEncoder.encode(req.password()),

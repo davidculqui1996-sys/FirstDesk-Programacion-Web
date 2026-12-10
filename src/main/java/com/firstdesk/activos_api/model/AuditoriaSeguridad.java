@@ -4,9 +4,7 @@ import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
 /**
- * Entidad JPA para la bitácora de auditoría de seguridad (principio de No Repudio).
- * Registra accesos exitosos, intentos fallidos, denegaciones 403/IDOR y cambios críticos
- * sobre el inventario solidario y las solicitudes de préstamo.
+ * Entidad JPA para la bitácora de accesos y operaciones del sistema.
  */
 @Entity
 @Table(

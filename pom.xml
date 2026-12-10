@@ -51,7 +51,7 @@
 			<artifactId>spring-boot-starter-validation</artifactId>
 		</dependency>
 
-		<!-- Seguridad Web: Autenticación, RBAC, BCrypt, CSRF y cabeceras HTTP (Unidad 4 / EF) -->
+		<!-- Autenticación, autorización por roles y protección CSRF -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-security</artifactId>

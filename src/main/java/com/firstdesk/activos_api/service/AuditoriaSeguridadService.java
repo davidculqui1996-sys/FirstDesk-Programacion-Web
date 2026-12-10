@@ -13,8 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 
 /**
- * Servicio encargado de registrar eventos de seguridad y cambios críticos en la bitácora.
- * Implementa el principio de No Repudio y monitoreo continuo (Unidad 4).
+ * Servicio para registrar y consultar eventos de seguridad y cambios en el sistema.
  */
 @Service
 public class AuditoriaSeguridadService {

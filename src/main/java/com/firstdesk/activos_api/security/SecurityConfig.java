@@ -26,15 +26,9 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
 /**
- * Configuración central de seguridad web (Spring Security) para FirstDesk Social - Huancayo.
- *
- * Controles aplicados según Unidad 4 y guía OWASP Top 10:
- * - Principio Zero Trust / Mínimos Privilegios (denegar por defecto + RBAC por endpoint y método HTTP).
- * - Cifrado fuerte de contraseñas con BCrypt (factor de costo 10).
- * - Protección CSRF mediante cookie XSRF-TOKEN y cabecera X-XSRF-TOKEN.
- * - Cabeceras de seguridad HTTP: CSP, X-Frame-Options: DENY, X-Content-Type-Options: nosniff,
- *   Referrer-Policy y Permissions-Policy.
- * - Registro de eventos en bitácora de auditoría (No Repudio) ante login, logout y accesos 403.
+ * Configuración de Spring Security para FirstDesk Social - Huancayo.
+ * Define autenticación de sesiones, cifrado BCrypt, permisos por rol,
+ * protección CSRF, cabeceras HTTP de seguridad y registro de auditoría.
  */
 @Configuration
 @EnableWebSecurity
@@ -108,7 +102,7 @@ public class SecurityConfig {
                 // Bitácora de auditoría de seguridad: acceso exclusivo de ADMIN
                 .requestMatchers("/api/auditoria/**").hasRole("ADMIN")
 
-                // Principio Zero Trust: cualquier otro recurso requiere sesión autenticada
+                // Cualquier otra ruta requiere autenticación
                 .anyRequest().authenticated()
             )
             .formLogin(form -> form
