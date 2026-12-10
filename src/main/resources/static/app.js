@@ -1,7 +1,7 @@
 /**
  * Cliente frontend de FirstDesk Social - Huancayo.
- * Implementa protección contra XSS (escapeHtml), envío automático del token CSRF (X-XSRF-TOKEN),
- * delegación de eventos sin scripts inline (cumplimiento CSP) y adaptación dinámica por rol RBAC.
+ * Maneja autenticación de sesión, token CSRF, escape HTML, modales de validación
+ * y autocompletado inteligente para agilizar el registro de equipos y préstamos.
  */
 
 const estadoApp = {
@@ -15,10 +15,37 @@ const estadoApp = {
     areas: [],
     activosPagina: [],
     activosDisponibles: [],
-    solicitudes: []
+    solicitudes: [],
+    institucionesSugeridas: [],
+    sugerenciasCatalogo: {
+        siguienteCodigo: 'FDS-HYO-001',
+        marcas: [],
+        equiposSimilares: []
+    }
 };
 
 let debounceTimer = null;
+let modalGestion = null;
+let modalConfirmacion = null;
+let accionConfirmadaCallback = null;
+
+const SUGERENCIAS_GESTION = {
+    Aprobada: [
+        'Entregado con acta solidaria y verificación de identidad',
+        'Préstamo aprobado para periodo académico vigente',
+        'Equipo entregado completo con cargador y accesorios'
+    ],
+    Devuelta: [
+        'Devuelto en buen estado, completo y operativo',
+        'Equipo verificado sin daños, habilitado para nuevo préstamo',
+        'Devolución registrada en sede con acta de conformidad'
+    ],
+    Rechazada: [
+        'Recurso priorizado para solicitud anterior en la misma sede',
+        'Motivo o institución educativa pendiente de verificación',
+        'Equipo reservado temporalmente para mantenimiento preventivo'
+    ]
+};
 
 function obtenerCookie(nombre) {
     const partes = document.cookie.split(';').map(c => c.trim());
@@ -49,6 +76,16 @@ function puedeGestionarInventario() {
         estadoApp.usuario.rol === 'ROLE_ADMIN' ||
         estadoApp.usuario.rol === 'ROLE_VOLUNTARIO'
     );
+}
+
+function hoyIso() {
+    return new Date().toISOString().split('T')[0];
+}
+
+function fechaMasDiasIso(dias) {
+    const d = new Date();
+    d.setDate(d.getDate() + dias);
+    return d.toISOString().split('T')[0];
 }
 
 function mostrarAlerta(mensaje, tipo = 'success') {
@@ -99,12 +136,19 @@ function aplicarPreferenciasAccesibilidad() {
     }
 }
 
+function abrirConfirmacion(titulo, mensaje, textoBoton, callback) {
+    document.getElementById('titulo-modal-confirmacion').textContent = titulo;
+    document.getElementById('texto-modal-confirmacion').textContent = mensaje;
+    document.getElementById('btn-aceptar-confirmacion').textContent = textoBoton || 'Confirmar';
+    accionConfirmadaCallback = callback;
+    modalConfirmacion.show();
+}
+
 function configurarPermisosInterfaz() {
     const u = estadoApp.usuario;
     document.getElementById('topbar-usuario').textContent = `${u.nombreCompleto} (${u.username}) · ${u.distrito}`;
     document.getElementById('topbar-rol').textContent = u.rolEtiqueta;
 
-    // Formulario de activos: visible solo para ADMIN y VOLUNTARIO
     if (puedeGestionarInventario()) {
         document.getElementById('col-form-activo').classList.remove('d-none');
         document.getElementById('col-tabla-activos').className = 'col-lg-8';
@@ -113,7 +157,6 @@ function configurarPermisosInterfaz() {
         document.getElementById('col-tabla-activos').className = 'col-lg-12';
     }
 
-    // Catálogos maestros y Auditoría de Seguridad: solo ADMIN
     if (esAdmin()) {
         document.getElementById('col-form-categoria').classList.remove('d-none');
         document.getElementById('col-tabla-categorias').className = 'col-lg-8';
@@ -131,10 +174,120 @@ function configurarPermisosInterfaz() {
         document.getElementById('titulo-tabla-solicitudes').textContent = 'Gestión de Préstamos en Huancayo';
     }
 
-    // Fecha por defecto de devolución (+30 días)
-    const fechaSug = new Date();
-    fechaSug.setDate(fechaSug.getDate() + 30);
-    document.getElementById('sol-devolucion').value = fechaSug.toISOString().split('T')[0];
+    // Restringe fecha mínima a hoy y propone +30 días por defecto
+    const inputDev = document.getElementById('sol-devolucion');
+    inputDev.min = hoyIso();
+    inputDev.value = fechaMasDiasIso(30);
+}
+
+// ============================================================================
+// SUGERENCIAS Y AUTOCOMPLETADO INTELIGENTE
+// ============================================================================
+async function cargarSugerenciasAutocompletado() {
+    try {
+        const [instituciones, catalogo] = await Promise.all([
+            fetchJson('/api/solicitudes/instituciones'),
+            fetchJson('/api/activos/sugerencias')
+        ]);
+
+        estadoApp.institucionesSugeridas = instituciones || [];
+        estadoApp.sugerenciasCatalogo = catalogo || {
+            siguienteCodigo: 'FDS-HYO-001',
+            marcas: [],
+            equiposSimilares: []
+        };
+
+        // 1. Datalist de instituciones educativas / comunidades en Préstamos Solidarios
+        document.getElementById('sugerencias-instituciones').innerHTML =
+            estadoApp.institucionesSugeridas
+                .map(ie => `<option value="${escapeHtml(ie)}"></option>`)
+                .join('');
+
+        // 2. Datalist de marcas existentes en Recursos
+        document.getElementById('sugerencias-marcas').innerHTML =
+            (estadoApp.sugerenciasCatalogo.marcas || [])
+                .map(m => `<option value="${escapeHtml(m)}"></option>`)
+                .join('');
+
+        // 3. Datalist y selector rápido de equipos similares para reutilizar características
+        const plantillas = estadoApp.sugerenciasCatalogo.equiposSimilares || [];
+        document.getElementById('sugerencias-equipos').innerHTML =
+            plantillas
+                .map(p => `<option value="${escapeHtml(p.equipo)}"></option>`)
+                .join('');
+
+        const selPlantilla = document.getElementById('activo-plantilla');
+        if (selPlantilla) {
+            selPlantilla.innerHTML = `<option value="">Seleccionar equipo existente como base...</option>` +
+                plantillas.map((p, idx) =>
+                    `<option value="${idx}">${escapeHtml(p.equipo)} (${escapeHtml(p.marca)} · $${Number(p.costoUsd || 0).toFixed(0)})</option>`
+                ).join('');
+        }
+
+        // Actualiza placeholder del código con el siguiente correlativo sugerido
+        const inputCodigo = document.getElementById('activo-codigo');
+        if (inputCodigo && estadoApp.sugerenciasCatalogo.siguienteCodigo) {
+            inputCodigo.placeholder = `Ej. ${estadoApp.sugerenciasCatalogo.siguienteCodigo}`;
+        }
+    } catch (err) {
+        console.error('Error cargando sugerencias:', err);
+    }
+}
+
+function aplicarPlantillaEquipo(plantilla, forzarTodos = true) {
+    if (!plantilla) return;
+    if (!document.getElementById('activo-id').value && !document.getElementById('activo-codigo').value.trim()) {
+        document.getElementById('activo-codigo').value = estadoApp.sugerenciasCatalogo.siguienteCodigo || '';
+    }
+    if (forzarTodos || !document.getElementById('activo-equipo').value.trim()) {
+        document.getElementById('activo-equipo').value = plantilla.equipo || '';
+    }
+    if (forzarTodos || !document.getElementById('activo-marca').value.trim()) {
+        document.getElementById('activo-marca').value = plantilla.marca || '';
+    }
+    if (forzarTodos || !document.getElementById('activo-categoria').value) {
+        document.getElementById('activo-categoria').value = String(plantilla.categoriaId || '');
+    }
+    if (forzarTodos || !document.getElementById('activo-area').value) {
+        document.getElementById('activo-area').value = String(plantilla.areaId || '');
+    }
+    if (forzarTodos || Number(document.getElementById('activo-costo').value) === 0) {
+        document.getElementById('activo-costo').value = Number(plantilla.costoUsd || 0).toFixed(2);
+    }
+    if (forzarTodos || !document.getElementById('activo-obs').value.trim()) {
+        document.getElementById('activo-obs').value = plantilla.observaciones || '';
+    }
+    if (forzarTodos) {
+        document.getElementById('activo-estado').value = 'Disponible';
+        document.getElementById('activo-serie').value = '';
+        document.getElementById('activo-fecha').value = hoyIso();
+    }
+}
+
+function inferirDistritoPorInstitucion(textoIe) {
+    if (!textoIe) return;
+    const t = textoIe.toLowerCase();
+    const mapa = [
+        ['chilca', 'Chilca'],
+        ['el tambo', 'El Tambo'],
+        ['tambo', 'El Tambo'],
+        ['justicia, paz y vida', 'El Tambo'],
+        ['politécnico', 'El Tambo'],
+        ['politecnico', 'El Tambo'],
+        ['mariscal castilla', 'El Tambo'],
+        ['pilcomayo', 'Pilcomayo'],
+        ['cajas', 'San Agustín de Cajas'],
+        ['huancán', 'Huancán'],
+        ['huancan', 'Huancán'],
+        ['sapallanga', 'Sapallanga'],
+        ['santa isabel', 'Huancayo']
+    ];
+    for (const [clave, distrito] of mapa) {
+        if (t.includes(clave)) {
+            document.getElementById('sol-distrito').value = distrito;
+            return;
+        }
+    }
 }
 
 // ============================================================================
@@ -217,6 +370,14 @@ async function cargarAreas() {
     selectForm.value = valForm;
     selectFiltro.value = valFiltro;
 
+    // Autocompletado de ubicaciones y responsables en formulario de sedes
+    const ubicaciones = [...new Set(areas.map(a => a.ubicacion).filter(Boolean))];
+    const responsables = [...new Set(areas.map(a => a.responsable).filter(Boolean))];
+    document.getElementById('sugerencias-ubicaciones').innerHTML =
+        ubicaciones.map(u => `<option value="${escapeHtml(u)}"></option>`).join('');
+    document.getElementById('sugerencias-responsables').innerHTML =
+        responsables.map(r => `<option value="${escapeHtml(r)}"></option>`).join('');
+
     const tbody = document.getElementById('lista-areas');
     if (areas.length === 0) {
         tbody.innerHTML = `<tr><td colspan="6" class="text-center text-muted py-3">Sin sedes registradas</td></tr>`;
@@ -290,6 +451,7 @@ async function cargarActivos() {
             botones.push(`<button type="button" class="btn btn-sm btn-success" data-action="prestar-activo" data-id="${a.id}">Solicitar</button>`);
         }
         if (puedeGestionarInventario()) {
+            botones.push(`<button type="button" class="btn btn-sm btn-outline-secondary" data-action="clonar-activo" data-id="${a.id}" title="Usar como base para registrar un equipo similar">Similar</button>`);
             botones.push(`<button type="button" class="btn btn-sm btn-outline-primary" data-action="editar-activo" data-id="${a.id}">Editar</button>`);
         }
         if (esAdmin()) {
@@ -321,6 +483,10 @@ async function cargarSelectorDisponibles() {
     estadoApp.activosDisponibles = data.content || [];
     const sel = document.getElementById('sol-activo');
     const actual = sel.value;
+    if (estadoApp.activosDisponibles.length === 0) {
+        sel.innerHTML = `<option value="">No hay recursos disponibles en este momento</option>`;
+        return;
+    }
     sel.innerHTML = `<option value="">Seleccione un recurso disponible...</option>` +
         estadoApp.activosDisponibles.map(a =>
             `<option value="${a.id}">${escapeHtml(a.codigoPatrimonial)} — ${escapeHtml(a.equipo)} (${escapeHtml(a.areaNombre)})</option>`
@@ -343,6 +509,7 @@ function editarActivo(id) {
     document.getElementById('activo-fecha').value = a.fechaAdquisicion || '';
     document.getElementById('activo-obs').value = a.observaciones || '';
 
+    document.getElementById('bloque-plantilla-activo').classList.add('d-none');
     document.getElementById('titulo-form-activo').textContent = `Editar ${a.codigoPatrimonial}`;
     document.getElementById('modo-form-activo').textContent = 'Actualizando';
     document.getElementById('btn-guardar-activo').textContent = 'Actualizar Recurso';
@@ -350,10 +517,31 @@ function editarActivo(id) {
     window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
+function clonarActivoComoPlantilla(id) {
+    const a = estadoApp.activosPagina.find(item => item.id === id);
+    if (!a) return;
+    resetFormActivo();
+    document.getElementById('activo-codigo').value = estadoApp.sugerenciasCatalogo.siguienteCodigo || '';
+    document.getElementById('activo-marca').value = a.marca;
+    document.getElementById('activo-equipo').value = a.equipo;
+    document.getElementById('activo-categoria').value = String(a.categoriaId);
+    document.getElementById('activo-area').value = String(a.areaId);
+    document.getElementById('activo-estado').value = 'Disponible';
+    document.getElementById('activo-costo').value = Number(a.costoUsd || 0).toFixed(2);
+    document.getElementById('activo-serie').value = '';
+    document.getElementById('activo-fecha').value = hoyIso();
+    document.getElementById('activo-obs').value = a.observaciones || '';
+    mostrarAlerta(`Se cargaron las características de ${a.codigoPatrimonial}. Ajuste código/serie y guarde.`, 'info');
+    document.getElementById('activo-serie').focus();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
 function resetFormActivo() {
     document.getElementById('form-activo').reset();
     document.getElementById('activo-id').value = '';
     document.getElementById('activo-costo').value = '0.00';
+    document.getElementById('activo-plantilla').value = '';
+    document.getElementById('bloque-plantilla-activo').classList.remove('d-none');
     document.getElementById('titulo-form-activo').textContent = 'Nuevo Recurso';
     document.getElementById('modo-form-activo').textContent = 'Registrar';
     document.getElementById('btn-guardar-activo').textContent = 'Registrar Recurso';
@@ -362,6 +550,7 @@ function resetFormActivo() {
 
 async function guardarActivo(e) {
     e.preventDefault();
+    const btn = document.getElementById('btn-guardar-activo');
     const id = document.getElementById('activo-id').value;
     const payload = {
         codigoPatrimonial: document.getElementById('activo-codigo').value.trim(),
@@ -376,6 +565,7 @@ async function guardarActivo(e) {
         observaciones: document.getElementById('activo-obs').value.trim() || null
     };
 
+    btn.disabled = true;
     try {
         if (id) {
             await fetchJson(`/api/activos/${id}`, { method: 'PUT', body: JSON.stringify(payload) });
@@ -388,22 +578,32 @@ async function guardarActivo(e) {
         await refrescarTodo();
     } catch (err) {
         mostrarAlerta(err.message, 'danger');
+    } finally {
+        btn.disabled = false;
     }
 }
 
-async function eliminarActivo(id) {
-    if (!confirm('¿Desea eliminar este recurso solidario del inventario?')) return;
-    try {
-        await fetchJson(`/api/activos/${id}`, { method: 'DELETE' });
-        mostrarAlerta('Recurso eliminado correctamente.', 'warning');
-        await refrescarTodo();
-    } catch (err) {
-        mostrarAlerta(err.message, 'danger');
-    }
+function eliminarActivo(id) {
+    const a = estadoApp.activosPagina.find(item => item.id === id);
+    const etiqueta = a ? `${a.codigoPatrimonial} (${a.equipo})` : `#${id}`;
+    abrirConfirmacion(
+        'Eliminar recurso',
+        `¿Seguro que desea eliminar el recurso ${etiqueta}? Esta acción no se puede deshacer.`,
+        'Eliminar',
+        async () => {
+            try {
+                await fetchJson(`/api/activos/${id}`, { method: 'DELETE' });
+                mostrarAlerta('Recurso eliminado correctamente.', 'warning');
+                await refrescarTodo();
+            } catch (err) {
+                mostrarAlerta(err.message, 'danger');
+            }
+        }
+    );
 }
 
 // ============================================================================
-// SOLICITUDES DE PRÉSTAMO SOLIDARIO
+// SOLICITUDES DE PRÉSTAMO SOLIDARIO (CON MODAL DE GESTIÓN VALIDADO)
 // ============================================================================
 function claseBadgeSolicitud(estado) {
     if (estado === 'Pendiente') return 'badge-estado badge-pendiente';
@@ -468,50 +668,140 @@ async function cargarSolicitudes() {
 
 async function crearSolicitud(e) {
     e.preventDefault();
+    const btn = document.getElementById('btn-enviar-solicitud');
+    const motivo = document.getElementById('sol-motivo').value.trim();
+    const fechaDev = document.getElementById('sol-devolucion').value;
+
+    if (motivo.length < 10) {
+        mostrarAlerta('El motivo educativo debe tener al menos 10 caracteres.', 'warning');
+        document.getElementById('sol-motivo').focus();
+        return;
+    }
+    if (fechaDev < hoyIso()) {
+        mostrarAlerta('La fecha estimada de devolución no puede ser anterior a hoy.', 'warning');
+        return;
+    }
+
     const payload = {
         activoId: Number(document.getElementById('sol-activo').value),
         institucionEducativa: document.getElementById('sol-ie').value.trim(),
         distrito: document.getElementById('sol-distrito').value,
-        fechaDevolucionEstimada: document.getElementById('sol-devolucion').value,
-        motivo: document.getElementById('sol-motivo').value.trim()
+        fechaDevolucionEstimada: fechaDev,
+        motivo
     };
 
+    btn.disabled = true;
     try {
         await fetchJson('/api/solicitudes', { method: 'POST', body: JSON.stringify(payload) });
         document.getElementById('form-solicitud').reset();
-        const fechaSug = new Date();
-        fechaSug.setDate(fechaSug.getDate() + 30);
-        document.getElementById('sol-devolucion').value = fechaSug.toISOString().split('T')[0];
+        document.getElementById('sol-devolucion').min = hoyIso();
+        document.getElementById('sol-devolucion').value = fechaMasDiasIso(30);
+        document.getElementById('contador-sol-motivo').textContent = '0/300';
         mostrarAlerta('Solicitud de préstamo solidario registrada correctamente.');
         await refrescarTodo();
     } catch (err) {
         mostrarAlerta(err.message, 'danger');
+    } finally {
+        btn.disabled = false;
     }
 }
 
-async function cambiarEstadoSolicitud(id, nuevoEstado) {
-    const observacion = prompt(`Observación para marcar solicitud #${id} como "${nuevoEstado}" (opcional):`, '') ?? '';
+function abrirModalGestionSolicitud(id, nuevoEstado) {
+    const sol = estadoApp.solicitudes.find(item => item.id === id);
+    if (!sol) return;
+
+    const titulos = {
+        Aprobada: `Aprobar Préstamo #${id}`,
+        Devuelta: `Registrar Devolución #${id}`,
+        Rechazada: `Rechazar Solicitud #${id}`
+    };
+    const clasesBtn = {
+        Aprobada: 'btn btn-success fw-bold',
+        Devuelta: 'btn btn-primary fw-bold',
+        Rechazada: 'btn btn-danger fw-bold'
+    };
+    const textosBtn = {
+        Aprobada: 'Confirmar Aprobación',
+        Devuelta: 'Confirmar Devolución',
+        Rechazada: 'Confirmar Rechazo'
+    };
+
+    document.getElementById('gestion-sol-id').value = String(id);
+    document.getElementById('gestion-sol-estado').value = nuevoEstado;
+    document.getElementById('titulo-modal-gestion').textContent = titulos[nuevoEstado] || 'Gestionar Préstamo';
+
+    const btnConfirmar = document.getElementById('btn-confirmar-gestion');
+    btnConfirmar.className = clasesBtn[nuevoEstado] || 'btn btn-primary fw-bold';
+    btnConfirmar.textContent = textosBtn[nuevoEstado] || 'Confirmar';
+
+    document.getElementById('resumen-modal-gestion').innerHTML = `
+        <div><strong>Recurso:</strong> ${escapeHtml(sol.codigoPatrimonial)} — ${escapeHtml(sol.equipo)}</div>
+        <div><strong>Beneficiario:</strong> ${escapeHtml(sol.solicitanteNombre)} (${escapeHtml(sol.distrito)})</div>
+        <div><strong>Institución:</strong> ${escapeHtml(sol.institucionEducativa)}</div>
+    `;
+
+    const textarea = document.getElementById('gestion-observacion');
+    textarea.value = '';
+    textarea.classList.remove('is-invalid');
+    document.getElementById('contador-gestion-obs').textContent = '0/300';
+
+    const sugerencias = SUGERENCIAS_GESTION[nuevoEstado] || [];
+    document.getElementById('chips-gestion-obs').innerHTML = sugerencias
+        .map(txt => `<button type="button" class="btn btn-outline-secondary chip-sugerencia" data-obs="${escapeHtml(txt)}">${escapeHtml(txt)}</button>`)
+        .join('');
+
+    modalGestion.show();
+    setTimeout(() => textarea.focus(), 200);
+}
+
+async function enviarGestionSolicitud(e) {
+    e.preventDefault();
+    const id = Number(document.getElementById('gestion-sol-id').value);
+    const nuevoEstado = document.getElementById('gestion-sol-estado').value;
+    const textarea = document.getElementById('gestion-observacion');
+    const observacion = textarea.value.trim();
+
+    if (observacion.length < 5) {
+        textarea.classList.add('is-invalid');
+        textarea.focus();
+        return;
+    }
+    textarea.classList.remove('is-invalid');
+
+    const btn = document.getElementById('btn-confirmar-gestion');
+    btn.disabled = true;
     try {
         await fetchJson(`/api/solicitudes/${id}/estado`, {
             method: 'PATCH',
             body: JSON.stringify({ estado: nuevoEstado, observacionGestion: observacion })
         });
-        mostrarAlerta(`Solicitud #${id} actualizada a "${nuevoEstado}".`);
+        modalGestion.hide();
+        mostrarAlerta(`Solicitud #${id} actualizada correctamente a "${nuevoEstado}".`);
         await refrescarTodo();
     } catch (err) {
         mostrarAlerta(err.message, 'danger');
+    } finally {
+        btn.disabled = false;
     }
 }
 
-async function cancelarSolicitud(id) {
-    if (!confirm(`¿Desea cancelar/eliminar la solicitud #${id}?`)) return;
-    try {
-        await fetchJson(`/api/solicitudes/${id}`, { method: 'DELETE' });
-        mostrarAlerta(`Solicitud #${id} cancelada.`, 'warning');
-        await refrescarTodo();
-    } catch (err) {
-        mostrarAlerta(err.message, 'danger');
-    }
+function cancelarSolicitud(id) {
+    const sol = estadoApp.solicitudes.find(item => item.id === id);
+    const detalle = sol ? `#${id} (${sol.codigoPatrimonial} — ${sol.institucionEducativa})` : `#${id}`;
+    abrirConfirmacion(
+        'Cancelar solicitud',
+        `¿Desea cancelar la solicitud ${detalle}?`,
+        'Sí, cancelar',
+        async () => {
+            try {
+                await fetchJson(`/api/solicitudes/${id}`, { method: 'DELETE' });
+                mostrarAlerta(`Solicitud #${id} cancelada.`, 'warning');
+                await refrescarTodo();
+            } catch (err) {
+                mostrarAlerta(err.message, 'danger');
+            }
+        }
+    );
 }
 
 // ============================================================================
@@ -542,12 +832,14 @@ function resetFormCategoria() {
 
 async function guardarCategoria(e) {
     e.preventDefault();
+    const btn = document.getElementById('btn-guardar-categoria');
     const id = document.getElementById('categoria-id').value;
     const payload = {
         nombre: document.getElementById('categoria-nombre').value.trim(),
         descripcion: document.getElementById('categoria-desc').value.trim() || null,
         activo: document.getElementById('categoria-activo').checked
     };
+    btn.disabled = true;
     try {
         if (id) {
             await fetchJson(`/api/categorias/${id}`, { method: 'PUT', body: JSON.stringify(payload) });
@@ -560,18 +852,27 @@ async function guardarCategoria(e) {
         await refrescarTodo();
     } catch (err) {
         mostrarAlerta(err.message, 'danger');
+    } finally {
+        btn.disabled = false;
     }
 }
 
-async function eliminarCategoria(id) {
-    if (!confirm('¿Desea eliminar esta categoría?')) return;
-    try {
-        await fetchJson(`/api/categorias/${id}`, { method: 'DELETE' });
-        mostrarAlerta('Categoría eliminada.', 'warning');
-        await refrescarTodo();
-    } catch (err) {
-        mostrarAlerta(err.message, 'danger');
-    }
+function eliminarCategoria(id) {
+    const c = estadoApp.categorias.find(item => item.id === id);
+    abrirConfirmacion(
+        'Eliminar categoría',
+        `¿Seguro que desea eliminar la categoría "${c ? c.nombre : id}"?`,
+        'Eliminar',
+        async () => {
+            try {
+                await fetchJson(`/api/categorias/${id}`, { method: 'DELETE' });
+                mostrarAlerta('Categoría eliminada.', 'warning');
+                await refrescarTodo();
+            } catch (err) {
+                mostrarAlerta(err.message, 'danger');
+            }
+        }
+    );
 }
 
 function editarArea(id) {
@@ -598,12 +899,14 @@ function resetFormArea() {
 
 async function guardarArea(e) {
     e.preventDefault();
+    const btn = document.getElementById('btn-guardar-area');
     const id = document.getElementById('area-id').value;
     const payload = {
         nombre: document.getElementById('area-nombre').value.trim(),
         ubicacion: document.getElementById('area-ubicacion').value.trim(),
         responsable: document.getElementById('area-responsable').value.trim()
     };
+    btn.disabled = true;
     try {
         if (id) {
             await fetchJson(`/api/areas/${id}`, { method: 'PUT', body: JSON.stringify(payload) });
@@ -616,22 +919,31 @@ async function guardarArea(e) {
         await refrescarTodo();
     } catch (err) {
         mostrarAlerta(err.message, 'danger');
+    } finally {
+        btn.disabled = false;
     }
 }
 
-async function eliminarArea(id) {
-    if (!confirm('¿Desea eliminar esta sede?')) return;
-    try {
-        await fetchJson(`/api/areas/${id}`, { method: 'DELETE' });
-        mostrarAlerta('Sede eliminada.', 'warning');
-        await refrescarTodo();
-    } catch (err) {
-        mostrarAlerta(err.message, 'danger');
-    }
+function eliminarArea(id) {
+    const a = estadoApp.areas.find(item => item.id === id);
+    abrirConfirmacion(
+        'Eliminar sede',
+        `¿Seguro que desea eliminar la sede "${a ? a.nombre : id}"?`,
+        'Eliminar',
+        async () => {
+            try {
+                await fetchJson(`/api/areas/${id}`, { method: 'DELETE' });
+                mostrarAlerta('Sede eliminada.', 'warning');
+                await refrescarTodo();
+            } catch (err) {
+                mostrarAlerta(err.message, 'danger');
+            }
+        }
+    );
 }
 
 // ============================================================================
-// BITÁCORA DE AUDITORÍA (SOLO ROLE_ADMIN)
+// BITÁCORA DE AUDITORÍA
 // ============================================================================
 function claseEventoAuditoria(evento) {
     if (!evento) return 'badge-audit-ok';
@@ -675,7 +987,8 @@ async function refrescarTodo() {
         cargarAreas(),
         cargarActivos(),
         cargarSelectorDisponibles(),
-        cargarSolicitudes()
+        cargarSolicitudes(),
+        cargarSugerenciasAutocompletado()
     ];
     if (esAdmin()) {
         tareas.push(cargarAuditoria());
@@ -687,16 +1000,19 @@ async function cerrarSesion() {
     try {
         await fetchJson('/api/auth/logout', { method: 'POST' });
     } catch {
-        // Redirigir de todos modos
+        // Redirige incluso si la sesión ya había expirado
     }
     window.location.href = '/login.html';
 }
 
 // ============================================================================
-// INICIALIZACIÓN Y DELEGACIÓN DE EVENTOS (SIN INLINE HANDLERS)
+// INICIALIZACIÓN Y DELEGACIÓN DE EVENTOS
 // ============================================================================
 document.addEventListener('DOMContentLoaded', async () => {
     aplicarPreferenciasAccesibilidad();
+
+    modalGestion = new bootstrap.Modal(document.getElementById('modal-gestion-solicitud'));
+    modalConfirmacion = new bootstrap.Modal(document.getElementById('modal-confirmacion'));
 
     try {
         estadoApp.usuario = await fetchJson('/api/auth/me');
@@ -719,7 +1035,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
     document.getElementById('btn-cerrar-sesion').addEventListener('click', cerrarSesion);
 
-    // Formularios
+    // Formularios principales
     document.getElementById('form-activo').addEventListener('submit', guardarActivo);
     document.getElementById('btn-cancelar-activo').addEventListener('click', resetFormActivo);
     document.getElementById('form-solicitud').addEventListener('submit', crearSolicitud);
@@ -727,6 +1043,72 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('btn-cancelar-categoria').addEventListener('click', resetFormCategoria);
     document.getElementById('form-area').addEventListener('submit', guardarArea);
     document.getElementById('btn-cancelar-area').addEventListener('click', resetFormArea);
+
+    // Autocompletado inteligente en formulario de recursos
+    document.getElementById('btn-sugerir-codigo').addEventListener('click', () => {
+        document.getElementById('activo-codigo').value = estadoApp.sugerenciasCatalogo.siguienteCodigo || 'FDS-HYO-001';
+        document.getElementById('activo-codigo').focus();
+    });
+
+    document.getElementById('activo-plantilla').addEventListener('change', e => {
+        if (e.target.value === '') return;
+        const plantilla = (estadoApp.sugerenciasCatalogo.equiposSimilares || [])[Number(e.target.value)];
+        aplicarPlantillaEquipo(plantilla, true);
+    });
+
+    document.getElementById('activo-equipo').addEventListener('change', e => {
+        const valor = e.target.value.trim().toLowerCase();
+        if (!valor || document.getElementById('activo-id').value) return;
+        const match = (estadoApp.sugerenciasCatalogo.equiposSimilares || [])
+            .find(p => p.equipo && p.equipo.trim().toLowerCase() === valor);
+        if (match) {
+            aplicarPlantillaEquipo(match, false);
+        }
+    });
+
+    // Autocompletado inteligente en formulario de solicitudes
+    document.getElementById('sol-ie').addEventListener('change', e => {
+        inferirDistritoPorInstitucion(e.target.value);
+    });
+
+    document.getElementById('sol-motivo').addEventListener('input', e => {
+        document.getElementById('contador-sol-motivo').textContent = `${e.target.value.length}/300`;
+    });
+
+    document.getElementById('chips-motivo-solicitud').addEventListener('click', e => {
+        const btn = e.target.closest('button[data-motivo]');
+        if (!btn) return;
+        const txt = document.getElementById('sol-motivo');
+        txt.value = btn.dataset.motivo;
+        document.getElementById('contador-sol-motivo').textContent = `${txt.value.length}/300`;
+        txt.focus();
+    });
+
+    // Modales de gestión y confirmación
+    document.getElementById('form-gestion-solicitud').addEventListener('submit', enviarGestionSolicitud);
+    document.getElementById('gestion-observacion').addEventListener('input', e => {
+        document.getElementById('contador-gestion-obs').textContent = `${e.target.value.length}/300`;
+        if (e.target.value.trim().length >= 5) {
+            e.target.classList.remove('is-invalid');
+        }
+    });
+    document.getElementById('chips-gestion-obs').addEventListener('click', e => {
+        const btn = e.target.closest('button[data-obs]');
+        if (!btn) return;
+        const txt = document.getElementById('gestion-observacion');
+        txt.value = btn.dataset.obs;
+        txt.classList.remove('is-invalid');
+        document.getElementById('contador-gestion-obs').textContent = `${txt.value.length}/300`;
+        txt.focus();
+    });
+    document.getElementById('btn-aceptar-confirmacion').addEventListener('click', async () => {
+        const cb = accionConfirmadaCallback;
+        accionConfirmadaCallback = null;
+        modalConfirmacion.hide();
+        if (typeof cb === 'function') {
+            await cb();
+        }
+    });
 
     // Filtros y paginación
     document.getElementById('filtro-q').addEventListener('input', () => {
@@ -770,6 +1152,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         const btn = e.target.closest('button[data-action]');
         if (!btn) return;
         const id = Number(btn.dataset.id);
+        if (btn.dataset.action === 'clonar-activo') clonarActivoComoPlantilla(id);
         if (btn.dataset.action === 'editar-activo') editarActivo(id);
         if (btn.dataset.action === 'eliminar-activo') eliminarActivo(id);
         if (btn.dataset.action === 'prestar-activo') {
@@ -783,9 +1166,9 @@ document.addEventListener('DOMContentLoaded', async () => {
         const btn = e.target.closest('button[data-action]');
         if (!btn) return;
         const id = Number(btn.dataset.id);
-        if (btn.dataset.action === 'aprobar-sol') cambiarEstadoSolicitud(id, 'Aprobada');
-        if (btn.dataset.action === 'rechazar-sol') cambiarEstadoSolicitud(id, 'Rechazada');
-        if (btn.dataset.action === 'devolver-sol') cambiarEstadoSolicitud(id, 'Devuelta');
+        if (btn.dataset.action === 'aprobar-sol') abrirModalGestionSolicitud(id, 'Aprobada');
+        if (btn.dataset.action === 'rechazar-sol') abrirModalGestionSolicitud(id, 'Rechazada');
+        if (btn.dataset.action === 'devolver-sol') abrirModalGestionSolicitud(id, 'Devuelta');
         if (btn.dataset.action === 'cancelar-sol') cancelarSolicitud(id);
     });
 

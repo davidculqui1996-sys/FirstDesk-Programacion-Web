@@ -104,4 +104,21 @@ public interface ActivoRepository extends JpaRepository<Activo, Long> {
         ORDER BY COUNT(a.id) DESC
         """)
     List<ResumenGrupoDTO> resumenPorArea();
+
+    @Query("SELECT DISTINCT a.marca FROM Activo a ORDER BY a.marca ASC")
+    List<String> listarMarcasDistintas();
+
+    @Query("SELECT a.codigoPatrimonial FROM Activo a")
+    List<String> listarCodigosPatrimoniales();
+
+    @Query("""
+        SELECT new com.firstdesk.activos_api.dto.SugerenciasCatalogoDTO$PlantillaEquipoDTO(
+            a.equipo, a.marca, c.id, ar.id, a.costoUsd, a.observaciones
+        )
+        FROM Activo a
+        INNER JOIN a.categoria c
+        INNER JOIN a.area ar
+        ORDER BY a.id DESC
+        """)
+    List<com.firstdesk.activos_api.dto.SugerenciasCatalogoDTO.PlantillaEquipoDTO> listarPlantillasEquipos();
 }

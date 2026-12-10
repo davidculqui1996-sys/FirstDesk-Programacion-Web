@@ -5,7 +5,8 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 /**
- * Solicitud de cambio de estado sobre un préstamo solidario (solo ROLE_ADMIN y ROLE_VOLUNTARIO).
+ * Solicitud de cambio de estado sobre un préstamo solidario.
+ * Exige una observación o concepto de gestión para mantener trazabilidad en cada entrega, devolución o rechazo.
  */
 public record GestionSolicitudRequest(
     @NotBlank(message = "El estado es obligatorio")
@@ -15,6 +16,7 @@ public record GestionSolicitudRequest(
     )
     String estado,
 
-    @Size(max = 300, message = "La observación no debe exceder 300 caracteres")
+    @NotBlank(message = "Debe ingresar un concepto u observación de gestión")
+    @Size(min = 5, max = 300, message = "La observación debe tener entre 5 y 300 caracteres")
     String observacionGestion
 ) {}

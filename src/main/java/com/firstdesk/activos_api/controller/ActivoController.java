@@ -3,6 +3,7 @@ package com.firstdesk.activos_api.controller;
 import com.firstdesk.activos_api.dto.ActivoDTO;
 import com.firstdesk.activos_api.dto.ActivoRequest;
 import com.firstdesk.activos_api.dto.EstadisticasDTO;
+import com.firstdesk.activos_api.dto.SugerenciasCatalogoDTO;
 import com.firstdesk.activos_api.service.ActivoService;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
@@ -46,6 +47,11 @@ public class ActivoController {
     @GetMapping("/estadisticas")
     public EstadisticasDTO obtenerEstadisticas() {
         return activoService.obtenerEstadisticas();
+    }
+
+    @GetMapping("/sugerencias")
+    public SugerenciasCatalogoDTO obtenerSugerencias() {
+        return activoService.obtenerSugerenciasCatalogo();
     }
 
     @PostMapping

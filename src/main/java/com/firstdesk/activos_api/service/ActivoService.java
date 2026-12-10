@@ -3,6 +3,8 @@ package com.firstdesk.activos_api.service;
 import com.firstdesk.activos_api.dto.ActivoDTO;
 import com.firstdesk.activos_api.dto.ActivoRequest;
 import com.firstdesk.activos_api.dto.EstadisticasDTO;
+import com.firstdesk.activos_api.dto.SugerenciasCatalogoDTO;
+import com.firstdesk.activos_api.dto.SugerenciasCatalogoDTO.PlantillaEquipoDTO;
 import com.firstdesk.activos_api.exception.BusinessRuleException;
 import com.firstdesk.activos_api.exception.ResourceNotFoundException;
 import com.firstdesk.activos_api.model.Activo;
@@ -24,6 +26,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Servicio de negocio para el inventario de equipos TI y recursos educativos solidarios.
@@ -78,6 +85,38 @@ public class ActivoService {
         String patron = (q != null && !q.isBlank()) ? q.trim().toLowerCase() + "%" : null;
 
         return activoRepository.buscarOptimizado(estadoFiltro, categoriaId, areaId, patron, pageable);
+    }
+
+    @Transactional(readOnly = true)
+    public SugerenciasCatalogoDTO obtenerSugerenciasCatalogo() {
+        List<String> marcas = activoRepository.listarMarcasDistintas();
+        Map<String, PlantillaEquipoDTO> unicos = new LinkedHashMap<>();
+        for (PlantillaEquipoDTO p : activoRepository.listarPlantillasEquipos()) {
+            if (p.equipo() != null && !p.equipo().isBlank()) {
+                unicos.putIfAbsent(p.equipo().trim().toLowerCase(), p);
+            }
+        }
+        return new SugerenciasCatalogoDTO(
+            calcularSiguienteCodigo(activoRepository.listarCodigosPatrimoniales()),
+            marcas,
+            List.copyOf(unicos.values())
+        );
+    }
+
+    private String calcularSiguienteCodigo(List<String> codigos) {
+        Pattern pattern = Pattern.compile("^FDS-HYO-(\\d+)$", Pattern.CASE_INSENSITIVE);
+        int max = 0;
+        for (String c : codigos) {
+            if (c == null) continue;
+            Matcher m = pattern.matcher(c.trim());
+            if (m.matches()) {
+                try {
+                    max = Math.max(max, Integer.parseInt(m.group(1)));
+                } catch (NumberFormatException ignored) {
+                }
+            }
+        }
+        return String.format("FDS-HYO-%03d", max + 1);
     }
 
     @Transactional(readOnly = true)

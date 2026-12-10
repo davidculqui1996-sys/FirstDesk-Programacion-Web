@@ -78,4 +78,7 @@ public interface SolicitudPrestamoRepository extends JpaRepository<SolicitudPres
         WHERE s.id = :id
         """)
     Optional<SolicitudDTO> findDtoById(@Param("id") Long id);
+
+    @Query("SELECT DISTINCT s.institucionEducativa FROM SolicitudPrestamo s ORDER BY s.institucionEducativa ASC")
+    List<String> listarInstitucionesRegistradas();
 }

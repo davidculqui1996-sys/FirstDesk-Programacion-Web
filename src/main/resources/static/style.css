@@ -241,3 +241,16 @@ textarea:focus-visible {
     border-radius: 12px;
     padding: 0.9rem 1rem;
 }
+
+/* Chips de sugerencias rápidas en formularios y modales */
+.chip-sugerencia {
+    font-size: 0.78rem;
+    border-radius: 999px;
+    padding: 0.22rem 0.65rem;
+}
+
+body.modo-alto-contraste .modal-content {
+    background-color: #111111 !important;
+    color: #ffffff !important;
+    border: 2px solid #facc15 !important;
+}

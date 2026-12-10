@@ -10,6 +10,7 @@ import com.firstdesk.activos_api.model.Activo;
 import com.firstdesk.activos_api.model.SolicitudPrestamo;
 import com.firstdesk.activos_api.model.Usuario;
 import com.firstdesk.activos_api.repository.ActivoRepository;
+import com.firstdesk.activos_api.repository.AreaRepository;
 import com.firstdesk.activos_api.repository.SolicitudPrestamoRepository;
 import com.firstdesk.activos_api.repository.UsuarioRepository;
 import org.springframework.cache.annotation.CacheEvict;
@@ -18,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.TreeSet;
 
 /**
  * Servicio de gestión de préstamos solidarios de equipos TI y recursos educativos en Huancayo.
@@ -28,19 +30,42 @@ public class SolicitudPrestamoService {
 
     private final SolicitudPrestamoRepository solicitudRepository;
     private final ActivoRepository activoRepository;
+    private final AreaRepository areaRepository;
     private final UsuarioRepository usuarioRepository;
     private final AuditoriaSeguridadService auditoriaService;
 
     public SolicitudPrestamoService(
         SolicitudPrestamoRepository solicitudRepository,
         ActivoRepository activoRepository,
+        AreaRepository areaRepository,
         UsuarioRepository usuarioRepository,
         AuditoriaSeguridadService auditoriaService
     ) {
         this.solicitudRepository = solicitudRepository;
         this.activoRepository = activoRepository;
+        this.areaRepository = areaRepository;
         this.usuarioRepository = usuarioRepository;
         this.auditoriaService = auditoriaService;
+    }
+
+    /**
+     * Devuelve instituciones educativas y sedes ya registradas en Huancayo para autocompletar
+     * el formulario de préstamos sin exponer datos personales de otros beneficiarios.
+     */
+    @Transactional(readOnly = true)
+    public List<String> listarInstitucionesSugeridas() {
+        TreeSet<String> instituciones = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+        areaRepository.findAll().forEach(a -> {
+            if (a.getNombre() != null && !a.getNombre().isBlank()) {
+                instituciones.add(a.getNombre().trim());
+            }
+        });
+        solicitudRepository.listarInstitucionesRegistradas().forEach(ie -> {
+            if (ie != null && !ie.isBlank()) {
+                instituciones.add(ie.trim());
+            }
+        });
+        return List.copyOf(instituciones);
     }
 
     @Transactional(readOnly = true)
@@ -163,9 +188,11 @@ public class SolicitudPrestamoService {
             default -> throw new BusinessRuleException("Transición de estado no permitida: " + nuevoEstado);
         }
 
-        if (req.observacionGestion() != null && !req.observacionGestion().isBlank()) {
-            solicitud.setObservacionGestion(req.observacionGestion().trim());
+        String observacion = req.observacionGestion() != null ? req.observacionGestion().trim() : "";
+        if (observacion.length() < 5) {
+            throw new BusinessRuleException("Debe ingresar un concepto u observación de gestión de al menos 5 caracteres.");
         }
+        solicitud.setObservacionGestion(observacion);
         solicitudRepository.save(solicitud);
 
         auditoriaService.registrar(

@@ -55,6 +55,7 @@ async function iniciarSesion(e) {
     e.preventDefault();
     limpiarAlertaAuth();
 
+    const btn = document.getElementById('btn-ingresar');
     const username = document.getElementById('login-username').value.trim();
     const password = document.getElementById('login-password').value;
 
@@ -66,6 +67,7 @@ async function iniciarSesion(e) {
     const csrfToken = obtenerCookie('XSRF-TOKEN');
     const body = new URLSearchParams({ username, password });
 
+    btn.disabled = true;
     try {
         const res = await fetch('/api/auth/login', {
             method: 'POST',
@@ -85,6 +87,8 @@ async function iniciarSesion(e) {
         window.location.href = '/index.html';
     } catch {
         mostrarAlertaAuth('No se pudo conectar con el servidor.', 'danger');
+    } finally {
+        btn.disabled = false;
     }
 }
 
@@ -92,6 +96,7 @@ async function registrarBeneficiario(e) {
     e.preventDefault();
     limpiarAlertaAuth();
 
+    const btn = document.getElementById('btn-registrar');
     const payload = {
         nombreCompleto: document.getElementById('reg-nombre').value.trim(),
         username: document.getElementById('reg-username').value.trim(),
@@ -100,8 +105,22 @@ async function registrarBeneficiario(e) {
         password: document.getElementById('reg-password').value
     };
 
+    if (payload.nombreCompleto.length < 4) {
+        mostrarAlertaAuth('Ingrese su nombre completo (mínimo 4 caracteres).', 'warning');
+        return;
+    }
+    if (!/^[a-zA-Z0-9._-]{4,50}$/.test(payload.username)) {
+        mostrarAlertaAuth('El usuario debe tener entre 4 y 50 caracteres (letras, números, punto o guion).', 'warning');
+        return;
+    }
+    if (!/^(?=.*[A-Z])(?=.*[a-z])(?=.*\d).{8,72}$/.test(payload.password)) {
+        mostrarAlertaAuth('La contraseña debe tener al menos 8 caracteres, una mayúscula, una minúscula y un número.', 'warning');
+        return;
+    }
+
     const csrfToken = obtenerCookie('XSRF-TOKEN');
 
+    btn.disabled = true;
     try {
         const res = await fetch('/api/auth/registro', {
             method: 'POST',
@@ -128,6 +147,8 @@ async function registrarBeneficiario(e) {
         );
     } catch {
         mostrarAlertaAuth('Error al registrar la cuenta.', 'danger');
+    } finally {
+        btn.disabled = false;
     }
 }
 

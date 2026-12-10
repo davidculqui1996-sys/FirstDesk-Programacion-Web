@@ -338,4 +338,43 @@ class ActivosApiApplicationTests {
 
         assertThat(auditoriaRepository.countByEvento("LOGIN_EXITOSO")).isGreaterThanOrEqualTo(1);
     }
+
+    @Test
+    void validacionObservacionObligatoriaYSugerenciasAutocompletado() throws Exception {
+        String token = obtenerTokenCsrfReal();
+
+        // Endpoints de autocompletado requieren sesión
+        mockMvc.perform(get("/api/solicitudes/instituciones"))
+            .andExpect(status().isUnauthorized());
+
+        // Con sesión devuelven instituciones y sugerencias del catálogo sin exponer datos personales
+        mockMvc.perform(get("/api/solicitudes/instituciones")
+                .with(user("estudiante").roles("BENEFICIARIO")))
+            .andExpect(status().isOk())
+            .andExpect(content().string(containsString("I.E. Santa Isabel")));
+
+        mockMvc.perform(get("/api/activos/sugerencias")
+                .with(user("voluntario").roles("VOLUNTARIO")))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.siguienteCodigo").value(containsString("FDS-HYO-")))
+            .andExpect(jsonPath("$.marcas").isArray())
+            .andExpect(jsonPath("$.equiposSimilares").isArray());
+
+        // Intentar devolver una solicitud aprobada sin observación -> 400 Bad Request
+        SolicitudPrestamo aprobada = solicitudRepository.findAll().stream()
+            .filter(s -> "Aprobada".equals(s.getEstado()))
+            .findFirst()
+            .orElseThrow();
+
+        mockMvc.perform(patch("/api/solicitudes/" + aprobada.getId() + "/estado")
+                .with(user("voluntario").roles("VOLUNTARIO"))
+                .cookie(new Cookie("XSRF-TOKEN", token))
+                .header("X-XSRF-TOKEN", token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"estado\":\"Devuelta\",\"observacionGestion\":\"\"}"))
+            .andExpect(status().isBadRequest());
+
+        // Confirma que la solicitud NO cambió de estado
+        assertThat(solicitudRepository.findById(aprobada.getId()).orElseThrow().getEstado()).isEqualTo("Aprobada");
+    }
 }

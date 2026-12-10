@@ -35,6 +35,11 @@ public class SolicitudPrestamoController {
         return solicitudService.listarParaUsuario(authentication.getName(), estado);
     }
 
+    @GetMapping("/instituciones")
+    public List<String> listarInstitucionesSugeridas() {
+        return solicitudService.listarInstitucionesSugeridas();
+    }
+
     @GetMapping("/{id}")
     public SolicitudDTO obtenerPorId(
         @PathVariable Long id,
