@@ -21,16 +21,16 @@ SELECT *
 FROM activos a
 JOIN categorias c ON c.id = a.categoria_id
 JOIN areas ar ON ar.id = a.area_id
-WHERE a.estado = 'En Mantenimiento'
-  AND a.categoria_id = 3
-  AND a.area_id = 7
+WHERE a.estado = 'Disponible'
+  AND a.categoria_id = 1
+  AND a.area_id = 1
 ORDER BY a.fecha_adquisicion DESC;
 
 \echo '--- [ANTES Q2] Busqueda de texto por prefijo con ILIKE (sin indice funcional) ---'
 EXPLAIN (ANALYZE, BUFFERS)
 SELECT *
 FROM activos
-WHERE equipo ILIKE 'Servidor Dell%';
+WHERE equipo ILIKE 'Laptop%';
 
 \echo '--- [ANTES Q3] Reporte agregado por categoria y estado (sin indices) ---'
 EXPLAIN (ANALYZE, BUFFERS)
@@ -60,9 +60,9 @@ SELECT a.id, a.codigo_patrimonial, a.equipo, a.marca, a.estado, a.costo_usd,
 FROM activos a
 INNER JOIN categorias c ON c.id = a.categoria_id
 INNER JOIN areas ar ON ar.id = a.area_id
-WHERE a.estado = 'En Mantenimiento'
-  AND a.categoria_id = 3
-  AND a.area_id = 7
+WHERE a.estado = 'Disponible'
+  AND a.categoria_id = 1
+  AND a.area_id = 1
 ORDER BY a.fecha_adquisicion DESC
 LIMIT 20 OFFSET 0;
 
@@ -70,7 +70,7 @@ LIMIT 20 OFFSET 0;
 EXPLAIN (ANALYZE, BUFFERS)
 SELECT id, codigo_patrimonial, equipo, estado
 FROM activos
-WHERE LOWER(equipo) LIKE 'servidor dell%'
+WHERE LOWER(equipo) LIKE 'laptop%'
 LIMIT 20;
 
 \echo '--- [DESPUES Q3] Reporte agregado con Index Only / Index Scan ---'

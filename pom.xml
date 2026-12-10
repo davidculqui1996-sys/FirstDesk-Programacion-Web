@@ -11,14 +11,20 @@
 	<groupId>com.firstdesk</groupId>
 	<artifactId>activos-api</artifactId>
 	<version>0.0.1-SNAPSHOT</version>
-	<name>FirstDesk Web - Activos TI</name>
-	<description>Aplicación web CRUD optimizada con Spring Boot, Spring Data JPA, PostgreSQL y Redis (PA3)</description>
-	<url/>
+	<name>FirstDesk Social - Huancayo</name>
+	<description>Plataforma web segura con impacto social para donación y préstamo de equipos TI y recursos educativos en Huancayo (Spring Boot, Spring Security, JPA, PostgreSQL y Redis)</description>
+	<url>https://github.com/davidculqui1996-sys/FirstDesk-Programacion-Web</url>
 	<licenses>
-		<license/>
+		<license>
+			<name>MIT License</name>
+			<url>https://opensource.org/licenses/MIT</url>
+		</license>
 	</licenses>
 	<developers>
-		<developer/>
+		<developer>
+			<name>David Alejandro Culqui Flores</name>
+			<organization>Universidad Continental</organization>
+		</developer>
 	</developers>
 	<scm>
 		<connection/>
@@ -43,6 +49,12 @@
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-validation</artifactId>
+		</dependency>
+
+		<!-- Seguridad Web: Autenticación, RBAC, BCrypt, CSRF y cabeceras HTTP (Unidad 4 / EF) -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-security</artifactId>
 		</dependency>
 
 		<dependency>
@@ -71,6 +83,12 @@
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-webmvc-test</artifactId>
+			<scope>test</scope>
+		</dependency>
+
+		<dependency>
+			<groupId>org.springframework.security</groupId>
+			<artifactId>spring-security-test</artifactId>
 			<scope>test</scope>
 		</dependency>
 	</dependencies>
