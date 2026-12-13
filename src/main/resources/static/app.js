@@ -16,6 +16,7 @@ const estadoApp = {
     activosPagina: [],
     activosDisponibles: [],
     solicitudes: [],
+    usuarios: [],
     institucionesSugeridas: [],
     sugerenciasCatalogo: {
         siguienteCodigo: 'FDS-HYO-001',
@@ -162,6 +163,7 @@ function configurarPermisosInterfaz() {
         document.getElementById('col-tabla-categorias').className = 'col-lg-8';
         document.getElementById('col-form-area').classList.remove('d-none');
         document.getElementById('col-tabla-areas').className = 'col-lg-8';
+        document.getElementById('tab-usuarios-item').classList.remove('d-none');
         document.getElementById('tab-auditoria-item').classList.remove('d-none');
     } else {
         document.querySelectorAll('.col-admin-only').forEach(el => el.classList.add('d-none'));
@@ -943,6 +945,144 @@ function eliminarArea(id) {
 }
 
 // ============================================================================
+// GESTIÓN DE USUARIOS Y APROBACIONES (EXCLUSIVO ROLE_ADMIN)
+// ============================================================================
+async function cargarUsuarios() {
+    if (!esAdmin()) return;
+    const filtro = document.getElementById('filtro-estado-usr').value;
+    const url = filtro !== '' ? `/api/usuarios?activo=${encodeURIComponent(filtro)}` : '/api/usuarios';
+    const [lista, todos] = await Promise.all([
+        fetchJson(url),
+        filtro !== '' ? fetchJson('/api/usuarios') : Promise.resolve(null)
+    ]);
+
+    estadoApp.usuarios = lista || [];
+    const baseConteo = todos || estadoApp.usuarios;
+    const pendientes = baseConteo.filter(u => !u.activo).length;
+    const badge = document.getElementById('badge-usuarios-pendientes');
+    if (pendientes > 0) {
+        badge.textContent = String(pendientes);
+        badge.classList.remove('d-none');
+    } else {
+        badge.classList.add('d-none');
+    }
+
+    const tbody = document.getElementById('lista-usuarios');
+    if (estadoApp.usuarios.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" class="text-center text-muted py-4">No hay usuarios para el filtro seleccionado.</td></tr>`;
+        return;
+    }
+
+    tbody.innerHTML = estadoApp.usuarios.map(u => {
+        const esPropio = estadoApp.usuario && u.id === estadoApp.usuario.id;
+        const estadoBadge = u.activo
+            ? `<span class="badge-estado badge-disponible">Activo</span>`
+            : `<span class="badge-estado badge-pendiente">Pendiente</span>`;
+
+        const selectorRol = esPropio
+            ? `<span class="badge bg-primary">${escapeHtml(u.rolEtiqueta)}</span>`
+            : `<select class="form-select form-select-sm" data-action="cambiar-rol-usr" data-id="${u.id}" aria-label="Cambiar rol de ${escapeHtml(u.username)}">
+                    <option value="ROLE_ADMIN" ${u.rol === 'ROLE_ADMIN' ? 'selected' : ''}>Administrador TIC</option>
+                    <option value="ROLE_VOLUNTARIO" ${u.rol === 'ROLE_VOLUNTARIO' ? 'selected' : ''}>Voluntario Social</option>
+                    <option value="ROLE_BENEFICIARIO" ${u.rol === 'ROLE_BENEFICIARIO' ? 'selected' : ''}>Beneficiario</option>
+               </select>`;
+
+        let accionesHtml = '<span class="small text-muted">Cuenta actual</span>';
+        if (!esPropio) {
+            accionesHtml = u.activo
+                ? `<button type="button" class="btn btn-sm btn-outline-danger" data-action="desactivar-usr" data-id="${u.id}">Desactivar</button>`
+                : `<button type="button" class="btn btn-sm btn-success fw-semibold" data-action="aprobar-usr" data-id="${u.id}">Aprobar</button>`;
+        }
+
+        return `
+            <tr>
+                <td>
+                    <div class="fw-semibold">${escapeHtml(u.username)} · ${escapeHtml(u.nombreCompleto)}</div>
+                    <small class="text-muted">${escapeHtml(u.email)}</small>
+                </td>
+                <td class="small">${escapeHtml(u.distrito)}</td>
+                <td>${selectorRol}</td>
+                <td class="text-center">${estadoBadge}</td>
+                <td class="text-center">${accionesHtml}</td>
+            </tr>
+        `;
+    }).join('');
+}
+
+async function crearUsuarioAdmin(e) {
+    e.preventDefault();
+    const btn = document.getElementById('btn-crear-usuario-admin');
+    const payload = {
+        nombreCompleto: document.getElementById('usr-nombre').value.trim(),
+        username: document.getElementById('usr-username').value.trim(),
+        rol: document.getElementById('usr-rol').value,
+        email: document.getElementById('usr-email').value.trim(),
+        distrito: document.getElementById('usr-distrito').value,
+        password: document.getElementById('usr-password').value
+    };
+
+    if (!/^(?=.*[A-Z])(?=.*[a-z])(?=.*\d).{8,72}$/.test(payload.password)) {
+        mostrarAlerta('La contraseña debe tener mínimo 8 caracteres, una mayúscula, una minúscula y un número.', 'warning');
+        return;
+    }
+
+    btn.disabled = true;
+    try {
+        const creado = await fetchJson('/api/usuarios', { method: 'POST', body: JSON.stringify(payload) });
+        document.getElementById('form-usuario-admin').reset();
+        mostrarAlerta(`Cuenta '${creado.username}' (${creado.rolEtiqueta}) creada y habilitada correctamente.`);
+        await refrescarTodo();
+    } catch (err) {
+        mostrarAlerta(err.message, 'danger');
+    } finally {
+        btn.disabled = false;
+    }
+}
+
+function confirmarCambioEstadoUsuario(id, aprobar) {
+    const u = estadoApp.usuarios.find(item => item.id === id);
+    const nombre = u ? `${u.username} (${u.nombreCompleto})` : `#${id}`;
+    abrirConfirmacion(
+        aprobar ? 'Aprobar y habilitar usuario' : 'Desactivar usuario',
+        aprobar
+            ? `¿Desea aprobar y habilitar el acceso de la cuenta ${nombre}?`
+            : `¿Seguro que desea desactivar el acceso de la cuenta ${nombre}?`,
+        aprobar ? 'Aprobar cuenta' : 'Desactivar',
+        async () => {
+            try {
+                await fetchJson(`/api/usuarios/${id}/estado`, {
+                    method: 'PATCH',
+                    body: JSON.stringify({ activo: aprobar })
+                });
+                mostrarAlerta(
+                    aprobar
+                        ? `Cuenta ${nombre} aprobada y habilitada.`
+                        : `Cuenta ${nombre} desactivada.`,
+                    aprobar ? 'success' : 'warning'
+                );
+                await refrescarTodo();
+            } catch (err) {
+                mostrarAlerta(err.message, 'danger');
+            }
+        }
+    );
+}
+
+async function actualizarRolUsuario(id, nuevoRol) {
+    try {
+        const actualizado = await fetchJson(`/api/usuarios/${id}/rol`, {
+            method: 'PATCH',
+            body: JSON.stringify({ rol: nuevoRol })
+        });
+        mostrarAlerta(`Rol de '${actualizado.username}' actualizado a ${actualizado.rolEtiqueta}.`);
+        await refrescarTodo();
+    } catch (err) {
+        mostrarAlerta(err.message, 'danger');
+        await cargarUsuarios();
+    }
+}
+
+// ============================================================================
 // BITÁCORA DE AUDITORÍA
 // ============================================================================
 function claseEventoAuditoria(evento) {
@@ -991,6 +1131,7 @@ async function refrescarTodo() {
         cargarSugerenciasAutocompletado()
     ];
     if (esAdmin()) {
+        tareas.push(cargarUsuarios());
         tareas.push(cargarAuditoria());
     }
     await Promise.all(tareas);
@@ -1043,6 +1184,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('btn-cancelar-categoria').addEventListener('click', resetFormCategoria);
     document.getElementById('form-area').addEventListener('submit', guardarArea);
     document.getElementById('btn-cancelar-area').addEventListener('click', resetFormArea);
+    document.getElementById('form-usuario-admin').addEventListener('submit', crearUsuarioAdmin);
+    document.getElementById('filtro-estado-usr').addEventListener('change', cargarUsuarios);
 
     // Autocompletado inteligente en formulario de recursos
     document.getElementById('btn-sugerir-codigo').addEventListener('click', () => {
@@ -1186,5 +1329,19 @@ document.addEventListener('DOMContentLoaded', async () => {
         const id = Number(btn.dataset.id);
         if (btn.dataset.action === 'editar-area') editarArea(id);
         if (btn.dataset.action === 'eliminar-area') eliminarArea(id);
+    });
+
+    document.getElementById('lista-usuarios').addEventListener('click', e => {
+        const btn = e.target.closest('button[data-action]');
+        if (!btn) return;
+        const id = Number(btn.dataset.id);
+        if (btn.dataset.action === 'aprobar-usr') confirmarCambioEstadoUsuario(id, true);
+        if (btn.dataset.action === 'desactivar-usr') confirmarCambioEstadoUsuario(id, false);
+    });
+
+    document.getElementById('lista-usuarios').addEventListener('change', e => {
+        const sel = e.target.closest('select[data-action="cambiar-rol-usr"]');
+        if (!sel) return;
+        actualizarRolUsuario(Number(sel.dataset.id), sel.value);
     });
 });

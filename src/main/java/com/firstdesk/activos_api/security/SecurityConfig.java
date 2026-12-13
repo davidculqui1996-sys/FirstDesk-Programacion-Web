@@ -7,6 +7,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
+import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -99,8 +100,8 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.PATCH, "/api/solicitudes/*/estado").hasAnyRole("ADMIN", "VOLUNTARIO")
                 .requestMatchers(HttpMethod.DELETE, "/api/solicitudes/**").hasAnyRole("ADMIN", "BENEFICIARIO")
 
-                // Bitácora de auditoría de seguridad: acceso exclusivo de ADMIN
-                .requestMatchers("/api/auditoria/**").hasRole("ADMIN")
+                // Bitácora de auditoría y gestión de usuarios: acceso exclusivo de ADMIN
+                .requestMatchers("/api/auditoria/**", "/api/usuarios/**").hasRole("ADMIN")
 
                 // Cualquier otra ruta requiere autenticación
                 .anyRequest().authenticated()
@@ -124,16 +125,24 @@ public class SecurityConfig {
                 })
                 .failureHandler((request, response, exception) -> {
                     String intentoUsuario = request.getParameter("username");
+                    boolean cuentaDeshabilitada = exception instanceof DisabledException
+                        || exception.getCause() instanceof DisabledException;
+                    String evento = cuentaDeshabilitada ? "LOGIN_CUENTA_PENDIENTE" : "LOGIN_FALLIDO";
+                    String mensaje = cuentaDeshabilitada
+                        ? "Tu cuenta está pendiente de aprobación por un administrador o fue desactivada."
+                        : "Usuario o contraseña incorrectos.";
                     auditoriaService.registrar(
                         intentoUsuario != null ? intentoUsuario : "desconocido",
                         "NO_AUTENTICADO",
-                        "LOGIN_FALLIDO",
+                        evento,
                         "/api/auth/login",
-                        "Intento de acceso con credenciales incorrectas o usuario inactivo",
+                        cuentaDeshabilitada
+                            ? "Intento de ingreso con cuenta pendiente de aprobación o desactivada"
+                            : "Intento de acceso con credenciales incorrectas",
                         obtenerIp(request)
                     );
                     escribirJson(response, HttpServletResponse.SC_UNAUTHORIZED,
-                        "{\"status\":401,\"error\":\"Unauthorized\",\"mensaje\":\"Usuario o contraseña incorrectos.\"}");
+                        "{\"status\":401,\"error\":\"Unauthorized\",\"mensaje\":\"" + escaparJson(mensaje) + "\"}");
                 })
             )
             .logout(logout -> logout

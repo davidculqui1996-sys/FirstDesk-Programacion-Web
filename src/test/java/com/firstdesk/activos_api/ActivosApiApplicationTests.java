@@ -219,7 +219,7 @@ class ActivosApiApplicationTests {
                 .content(payload))
             .andExpect(status().isForbidden());
 
-        // Con token CSRF real -> creado con ROLE_BENEFICIARIO forzado por el servidor
+        // Con token CSRF real -> creado con ROLE_BENEFICIARIO y pendiente de aprobación (activo=false)
         String token = obtenerTokenCsrfReal();
         mockMvc.perform(post("/api/auth/registro")
                 .cookie(new Cookie("XSRF-TOKEN", token))
@@ -227,7 +227,88 @@ class ActivosApiApplicationTests {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(payload))
             .andExpect(status().isCreated())
-            .andExpect(jsonPath("$.rol").value("ROLE_BENEFICIARIO"));
+            .andExpect(jsonPath("$.rol").value("ROLE_BENEFICIARIO"))
+            .andExpect(jsonPath("$.activo").value(false));
+
+        // Intento de login antes de la aprobación del admin -> 401 con mensaje de cuenta pendiente
+        mockMvc.perform(post("/api/auth/login")
+                .cookie(new Cookie("XSRF-TOKEN", token))
+                .header("X-XSRF-TOKEN", token)
+                .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                .param("username", "alumno.huancayo")
+                .param("password", "ClaveSegura2026"))
+            .andExpect(status().isUnauthorized())
+            .andExpect(jsonPath("$.mensaje").value(containsString("pendiente de aprobación")));
+
+        // Voluntario NO puede aprobar ni listar usuarios -> 403 Forbidden
+        mockMvc.perform(get("/api/usuarios")
+                .with(user("voluntario").roles("VOLUNTARIO")))
+            .andExpect(status().isForbidden());
+
+        // Admin aprueba la cuenta -> ahora el beneficiario sí puede iniciar sesión (200 OK)
+        Usuario nuevo = usuarioRepository.findByUsernameIgnoreCase("alumno.huancayo").orElseThrow();
+        mockMvc.perform(patch("/api/usuarios/" + nuevo.getId() + "/estado")
+                .with(user("admin").roles("ADMIN"))
+                .cookie(new Cookie("XSRF-TOKEN", token))
+                .header("X-XSRF-TOKEN", token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"activo\":true}"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.activo").value(true));
+
+        mockMvc.perform(post("/api/auth/login")
+                .cookie(new Cookie("XSRF-TOKEN", token))
+                .header("X-XSRF-TOKEN", token)
+                .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                .param("username", "alumno.huancayo")
+                .param("password", "ClaveSegura2026"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.ok").value(true));
+    }
+
+    @Test
+    void adminPuedeCrearOtroAdminYNoPuedeDesactivarseASiMismo() throws Exception {
+        String token = obtenerTokenCsrfReal();
+        String nuevoAdminPayload = """
+            {
+              "username": "coordinador.hyo",
+              "password": "AdminNuevo#2026",
+              "nombreCompleto": "Sofía Torres Vega",
+              "email": "sofia.torres@firstdesksocial.org.pe",
+              "distrito": "Huancayo",
+              "rol": "ROLE_ADMIN"
+            }
+            """;
+
+        // Beneficiario NO puede crear administradores -> 403 Forbidden
+        mockMvc.perform(post("/api/usuarios")
+                .with(user("estudiante").roles("BENEFICIARIO"))
+                .cookie(new Cookie("XSRF-TOKEN", token))
+                .header("X-XSRF-TOKEN", token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(nuevoAdminPayload))
+            .andExpect(status().isForbidden());
+
+        // Admin SÍ puede crear otro ROLE_ADMIN ya habilitado
+        mockMvc.perform(post("/api/usuarios")
+                .with(user("admin").roles("ADMIN"))
+                .cookie(new Cookie("XSRF-TOKEN", token))
+                .header("X-XSRF-TOKEN", token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(nuevoAdminPayload))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.rol").value("ROLE_ADMIN"))
+            .andExpect(jsonPath("$.activo").value(true));
+
+        // Admin NO puede desactivar su propia cuenta -> 409 Conflict
+        Usuario adminActual = usuarioRepository.findByUsernameIgnoreCase("admin").orElseThrow();
+        mockMvc.perform(patch("/api/usuarios/" + adminActual.getId() + "/estado")
+                .with(user("admin").roles("ADMIN"))
+                .cookie(new Cookie("XSRF-TOKEN", token))
+                .header("X-XSRF-TOKEN", token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"activo\":false}"))
+            .andExpect(status().isConflict());
     }
 
     @Test

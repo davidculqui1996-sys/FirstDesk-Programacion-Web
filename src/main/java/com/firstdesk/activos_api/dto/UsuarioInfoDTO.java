@@ -1,7 +1,9 @@
 package com.firstdesk.activos_api.dto;
 
+import java.time.LocalDateTime;
+
 /**
- * Perfil público del usuario autenticado (nunca incluye passwordHash).
+ * Perfil público del usuario (nunca incluye passwordHash).
  */
 public record UsuarioInfoDTO(
     Long id,
@@ -10,5 +12,7 @@ public record UsuarioInfoDTO(
     String email,
     String distrito,
     String rol,
-    String rolEtiqueta
+    String rolEtiqueta,
+    Boolean activo,
+    LocalDateTime creadoEn
 ) {}

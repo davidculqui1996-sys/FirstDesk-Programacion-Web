@@ -103,6 +103,12 @@
                         Sedes Huancayo
                     </button>
                 </li>
+                <li class="nav-item d-none" id="tab-usuarios-item" role="presentation">
+                    <button class="nav-link fw-semibold" id="tab-usuarios-btn" data-bs-toggle="pill"
+                            data-bs-target="#panel-usuarios" type="button" role="tab" aria-selected="false">
+                        Usuarios <span class="badge bg-warning text-dark ms-1 d-none" id="badge-usuarios-pendientes">0</span>
+                    </button>
+                </li>
                 <li class="nav-item d-none" id="tab-auditoria-item" role="presentation">
                     <button class="nav-link fw-semibold" id="tab-auditoria-btn" data-bs-toggle="pill"
                             data-bs-target="#panel-auditoria" type="button" role="tab" aria-selected="false">
@@ -525,7 +531,100 @@
                 </div>
             </section>
 
-            <!-- TAB 5: BITÁCORA DE AUDITORÍA -->
+            <!-- TAB 5: GESTIÓN DE USUARIOS Y APROBACIONES (SOLO ADMIN) -->
+            <section class="tab-pane fade" id="panel-usuarios" role="tabpanel">
+                <div class="row g-4">
+                    <aside class="col-lg-4">
+                        <div class="card glass-card p-4">
+                            <div class="d-flex justify-content-between align-items-center mb-3">
+                                <h2 class="h4 mb-0 fw-bold">Nuevo Usuario</h2>
+                                <span class="badge bg-primary-subtle text-primary">Habilitado</span>
+                            </div>
+                            <form id="form-usuario-admin" aria-label="Formulario de creación de usuarios">
+                                <div class="mb-2">
+                                    <label for="usr-nombre" class="form-label mb-1">Nombre Completo *</label>
+                                    <input type="text" id="usr-nombre" class="form-control"
+                                           placeholder="Ej. Ana Mendoza Ríos" minlength="4" maxlength="120" required>
+                                </div>
+                                <div class="row g-2 mb-2">
+                                    <div class="col-6">
+                                        <label for="usr-username" class="form-label mb-1">Usuario *</label>
+                                        <input type="text" id="usr-username" class="form-control"
+                                               placeholder="Ej. ana.admin" minlength="4" maxlength="50" required>
+                                    </div>
+                                    <div class="col-6">
+                                        <label for="usr-rol" class="form-label mb-1">Rol *</label>
+                                        <select id="usr-rol" class="form-select" required>
+                                            <option value="ROLE_ADMIN">Administrador TIC</option>
+                                            <option value="ROLE_VOLUNTARIO">Voluntario Social</option>
+                                            <option value="ROLE_BENEFICIARIO">Beneficiario</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="mb-2">
+                                    <label for="usr-email" class="form-label mb-1">Correo Electrónico *</label>
+                                    <input type="email" id="usr-email" class="form-control"
+                                           placeholder="usuario@firstdesksocial.org.pe" maxlength="120" required>
+                                </div>
+                                <div class="row g-2 mb-3">
+                                    <div class="col-6">
+                                        <label for="usr-distrito" class="form-label mb-1">Distrito *</label>
+                                        <select id="usr-distrito" class="form-select" required>
+                                            <option value="Huancayo">Huancayo</option>
+                                            <option value="El Tambo">El Tambo</option>
+                                            <option value="Chilca">Chilca</option>
+                                            <option value="Pilcomayo">Pilcomayo</option>
+                                            <option value="San Agustín de Cajas">San Agustín de Cajas</option>
+                                            <option value="Huancán">Huancán</option>
+                                            <option value="Sapallanga">Sapallanga</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-6">
+                                        <label for="usr-password" class="form-label mb-1">Contraseña *</label>
+                                        <input type="password" id="usr-password" class="form-control"
+                                               placeholder="Mín. 8 car., A-z, 0-9" minlength="8" maxlength="72" required>
+                                    </div>
+                                </div>
+                                <button type="submit" class="btn btn-primary w-100 fw-bold btn-animado" id="btn-crear-usuario-admin">
+                                    Crear y Habilitar Cuenta
+                                </button>
+                            </form>
+                        </div>
+                    </aside>
+
+                    <article class="col-lg-8">
+                        <div class="card glass-card p-4">
+                            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                                <div>
+                                    <h2 class="h4 mb-0 fw-bold">Cuentas y Aprobación de Registros</h2>
+                                    <small class="text-muted">Apruebe cuentas nuevas registradas desde el acceso público o administre roles</small>
+                                </div>
+                                <select id="filtro-estado-usr" class="form-select form-select-sm w-auto" aria-label="Filtrar estado de usuario">
+                                    <option value="">Todos los usuarios</option>
+                                    <option value="false">Pendientes / Inactivos</option>
+                                    <option value="true">Activos</option>
+                                </select>
+                            </div>
+                            <div class="table-responsive">
+                                <table class="table table-hover align-middle small" aria-label="Tabla de usuarios">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th scope="col">Usuario / Nombre</th>
+                                            <th scope="col">Distrito</th>
+                                            <th scope="col">Rol</th>
+                                            <th scope="col" class="text-center">Estado</th>
+                                            <th scope="col" class="text-center">Acciones</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="lista-usuarios"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </article>
+                </div>
+            </section>
+
+            <!-- TAB 6: BITÁCORA DE AUDITORÍA -->
             <section class="tab-pane fade" id="panel-auditoria" role="tabpanel">
                 <div class="card glass-card p-4">
                     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">

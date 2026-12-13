@@ -142,8 +142,8 @@ async function registrarBeneficiario(e) {
         document.getElementById('login-username').value = data.username || payload.username;
         bootstrap.Tab.getOrCreateInstance(document.getElementById('tab-login-btn')).show();
         mostrarAlertaAuth(
-            `Cuenta creada para ${data.nombreCompleto} (Beneficiario). Ahora puede iniciar sesión.`,
-            'success'
+            `Registro enviado para ${data.nombreCompleto}. Tu cuenta quedará habilitada en cuanto un administrador apruebe tu acceso.`,
+            'info'
         );
     } catch {
         mostrarAlertaAuth('Error al registrar la cuenta.', 'danger');

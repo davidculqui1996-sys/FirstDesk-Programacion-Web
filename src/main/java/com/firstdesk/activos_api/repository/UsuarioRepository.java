@@ -4,6 +4,7 @@ import com.firstdesk.activos_api.model.Usuario;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -19,4 +20,8 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
     boolean existsByEmailIgnoreCase(String email);
 
     long countByRol(String rol);
+
+    List<Usuario> findAllByOrderByActivoAscIdDesc();
+
+    List<Usuario> findByActivoOrderByIdDesc(Boolean activo);
 }
