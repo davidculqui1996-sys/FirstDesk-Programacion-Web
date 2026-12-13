@@ -25,7 +25,15 @@ public interface SolicitudPrestamoRepository extends JpaRepository<SolicitudPres
 
     boolean existsByActivoIdAndEstadoIn(Long activoId, Collection<String> estados);
 
-    @EntityGraph(attributePaths = {"activo", "activo.area", "usuario"})
+    boolean existsByUsuarioIdAndActivoCategoriaIdAndEstadoIn(
+        Long usuarioId,
+        Long categoriaId,
+        Collection<String> estados
+    );
+
+    long countByUsuarioIdAndEstadoIn(Long usuarioId, Collection<String> estados);
+
+    @EntityGraph(attributePaths = {"activo", "activo.area", "activo.categoria", "usuario"})
     Optional<SolicitudPrestamo> findDetalleById(Long id);
 
     @Query("""

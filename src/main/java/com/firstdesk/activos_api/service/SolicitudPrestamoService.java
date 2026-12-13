@@ -116,7 +116,34 @@ public class SolicitudPrestamoService {
 
         if (solicitudRepository.existsByActivoIdAndEstadoIn(activo.getId(), List.of("Pendiente", "Aprobada"))) {
             throw new BusinessRuleException(
-                "El recurso '" + activo.getCodigoPatrimonial() + "' ya tiene una solicitud pendiente o préstamo activo."
+                "El recurso '" + activo.getCodigoPatrimonial() + "' ya tiene una solicitud en evaluación o préstamo activo. Seleccione otro equipo libre."
+            );
+        }
+
+        // Regla por categoría: permite préstamos simultáneos de distintas categorías, pero no duplicar la misma
+        if (solicitudRepository.existsByUsuarioIdAndActivoCategoriaIdAndEstadoIn(
+            solicitante.getId(), activo.getCategoria().getId(), List.of("Pendiente", "Aprobada")
+        )) {
+            throw new BusinessRuleException(
+                "Ya tienes un préstamo activo o solicitud pendiente en la categoría '"
+                    + activo.getCategoria().getNombre()
+                    + "'. Puedes solicitar recursos de otras categorías diferentes."
+            );
+        }
+
+        // Límite solidario equitativo: máximo 3 recursos de diferentes categorías a la vez por usuario
+        long activasUsuario = solicitudRepository.countByUsuarioIdAndEstadoIn(
+            solicitante.getId(), List.of("Pendiente", "Aprobada")
+        );
+        if (activasUsuario >= 3) {
+            throw new BusinessRuleException(
+                "Has alcanzado el límite solidario de 3 recursos activos o en solicitud simultánea. Devuelve uno para solicitar otro."
+            );
+        }
+
+        if (req.fechaDevolucionEstimada().isAfter(LocalDate.now().plusDays(180))) {
+            throw new BusinessRuleException(
+                "La fecha estimada de devolución no puede superar los 180 días (6 meses)."
             );
         }
 
@@ -166,6 +193,14 @@ public class SolicitudPrestamoService {
                 }
                 if (!"Disponible".equals(activo.getEstado())) {
                     throw new BusinessRuleException("El recurso ya no se encuentra Disponible.");
+                }
+                if (solicitudRepository.existsByUsuarioIdAndActivoCategoriaIdAndEstadoIn(
+                    solicitud.getUsuario().getId(), activo.getCategoria().getId(), List.of("Aprobada")
+                )) {
+                    throw new BusinessRuleException(
+                        "El beneficiario ya cuenta con un préstamo aprobado en la categoría '"
+                            + activo.getCategoria().getNombre() + "'."
+                    );
                 }
                 solicitud.setEstado("Aprobada");
                 activo.setEstado("En Préstamo");

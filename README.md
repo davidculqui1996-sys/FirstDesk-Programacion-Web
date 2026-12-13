@@ -11,7 +11,7 @@
 ## Qué puedes hacer en la plataforma
 
 - **Catálogo solidario de recursos:** registrar, buscar, filtrar y paginar equipos TI y materiales educativos. Incluye botón **Similar** y autocompletado para registrar lotes parecidos con sugerencia automática de código (`FDS-HYO-XXX`).
-- **Préstamos solidarios con trazabilidad:** los estudiantes solicitan equipos en estado `Disponible` (con autocompletado de colegios/instituciones de Huancayo). Al aprobarse con concepto obligatorio, el equipo cambia a `En Préstamo` y, al registrarse su devolución, vuelve automáticamente a `Disponible`.
+- **Préstamos solidarios con trazabilidad y equidad:** los estudiantes pueden solicitar equipos libres de **diferentes categorías** (por ejemplo, una laptop y un router 4G, hasta un máximo de 3 recursos simultáneos), evitando duplicar dos equipos de la misma categoría. Los recursos que ya tienen una solicitud en evaluación se marcan automáticamente como *Solicitud en revisión*. Al aprobarse con concepto obligatorio, el equipo cambia a `En Préstamo` y, al registrarse su devolución, vuelve automáticamente a `Disponible`.
 - **Control de usuarios y aprobación de registros:** cualquier estudiante puede solicitar su registro desde la pantalla de inicio, pero su cuenta nace **pendiente** hasta que un Administrador la apruebe. Además, un Administrador puede crear directamente nuevos administradores, voluntarios o beneficiarios, cambiar roles o desactivar cuentas.
 - **Accesibilidad y auditoría:** controles integrados de texto grande (`A+`) y `Alto Contraste`, junto con una bitácora de auditoría visible solo para el Administrador.
 
@@ -97,7 +97,7 @@ docker exec -it firstdesk-redis redis-cli ping
 docker exec -it firstdesk-redis redis-cli KEYS "firstdesk_social*"
 ```
 
-### Ejecutar todas las pruebas automatizadas (11 tests de CRUD, roles, aprobaciones y seguridad)
+### Ejecutar todas las pruebas automatizadas (12 tests de CRUD, roles, equidad por categoría y seguridad)
 ```powershell
 .\mvnw.cmd test
 ```

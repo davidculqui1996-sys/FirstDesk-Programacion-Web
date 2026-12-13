@@ -458,4 +458,60 @@ class ActivosApiApplicationTests {
         // Confirma que la solicitud NO cambió de estado
         assertThat(solicitudRepository.findById(aprobada.getId()).orElseThrow().getEstado()).isEqualTo("Aprobada");
     }
+
+    @Test
+    void reglasNegocioPorCategoriaRecursosLibresEIntegridadDeEstado() throws Exception {
+        String token = obtenerTokenCsrfReal();
+
+        // soloLibres=true excluye FDS-HYO-001 (que tiene solicitud Pendiente de estudiante2) e incluye FDS-HYO-003
+        mockMvc.perform(get("/api/activos?soloLibres=true")
+                .with(user("estudiante").roles("BENEFICIARIO")))
+            .andExpect(status().isOk())
+            .andExpect(content().string(containsString("FDS-HYO-003")))
+            .andExpect(jsonPath("$.content[?(@.codigoPatrimonial=='FDS-HYO-001')]").isEmpty());
+
+        // Creamos una segunda Tablet libre para probar bloqueo de misma categoría (estudiante ya tiene FDS-HYO-002 en Tablets)
+        CategoriaDTO catTablets = categoriaService.listarTodas().stream()
+            .filter(c -> c.nombre().contains("Tablets"))
+            .findFirst()
+            .orElseThrow();
+        AreaDTO sede = areaService.listarTodas().get(0);
+
+        ActivoDTO segundaTablet = activoService.crearActivo(new ActivoRequest(
+            "FDS-HYO-TAB99", "Tablet Lenovo M10 Prueba", "Lenovo", "SN-TAB-99",
+            "Disponible", new BigDecimal("180.00"), LocalDate.now(),
+            catTablets.id(), sede.id(), "Prueba regla categoría"
+        ));
+
+        String payloadMismaCategoria = """
+            {
+              "activoId": %d,
+              "institucionEducativa": "I.E. Túpac Amaru - Chilca",
+              "distrito": "Chilca",
+              "motivo": "Intento de pedir una segunda tablet teniendo ya una aprobada",
+              "fechaDevolucionEstimada": "%s"
+            }
+            """.formatted(segundaTablet.id(), LocalDate.now().plusDays(25));
+
+        // Bloqueado con 409 Conflict por repetir categoría 'Tablets de Estudio'
+        mockMvc.perform(post("/api/solicitudes")
+                .with(user("estudiante").roles("BENEFICIARIO"))
+                .cookie(new Cookie("XSRF-TOKEN", token))
+                .header("X-XSRF-TOKEN", token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(payloadMismaCategoria))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.mensaje").value(containsString("otras categorías")));
+
+        // No se puede cambiar manualmente a 'Disponible' un recurso que tiene préstamo activo (FDS-HYO-002)
+        ActivoDTO prestado = activoService.buscarActivos("En Préstamo", null, null, "FDS-HYO-002", 0, 5, "id", "asc")
+            .getContent().get(0);
+        assertThatThrownBy(() -> activoService.actualizarActivo(prestado.id(), new ActivoRequest(
+            prestado.codigoPatrimonial(), prestado.equipo(), prestado.marca(), prestado.numeroSerie(),
+            "Disponible", prestado.costoUsd(), prestado.fechaAdquisicion(),
+            prestado.categoriaId(), prestado.areaId(), prestado.observaciones()
+        ))).isInstanceOf(BusinessRuleException.class);
+
+        activoService.eliminarActivo(segundaTablet.id());
+    }
 }

@@ -37,7 +37,11 @@ public interface ActivoRepository extends JpaRepository<Activo, Long> {
             SELECT new com.firstdesk.activos_api.dto.ActivoDTO(
                 a.id, a.codigoPatrimonial, a.equipo, a.marca, a.numeroSerie,
                 a.estado, a.costoUsd, a.fechaAdquisicion,
-                c.id, c.nombre, ar.id, ar.nombre, a.observaciones
+                c.id, c.nombre, ar.id, ar.nombre, a.observaciones,
+                CASE WHEN EXISTS (
+                    SELECT 1 FROM SolicitudPrestamo s
+                    WHERE s.activo.id = a.id AND s.estado = 'Pendiente'
+                ) THEN true ELSE false END
             )
             FROM Activo a
             INNER JOIN a.categoria c
@@ -46,6 +50,13 @@ public interface ActivoRepository extends JpaRepository<Activo, Long> {
               AND (:categoriaId IS NULL OR c.id = :categoriaId)
               AND (:areaId IS NULL OR ar.id = :areaId)
               AND (:patron IS NULL OR LOWER(a.equipo) LIKE :patron OR LOWER(a.codigoPatrimonial) LIKE :patron)
+              AND (:soloLibres = false OR (
+                    a.estado = 'Disponible'
+                    AND NOT EXISTS (
+                        SELECT 1 FROM SolicitudPrestamo s2
+                        WHERE s2.activo.id = a.id AND s2.estado IN ('Pendiente', 'Aprobada')
+                    )
+              ))
             """,
         countQuery = """
             SELECT COUNT(a.id)
@@ -54,6 +65,13 @@ public interface ActivoRepository extends JpaRepository<Activo, Long> {
               AND (:categoriaId IS NULL OR a.categoria.id = :categoriaId)
               AND (:areaId IS NULL OR a.area.id = :areaId)
               AND (:patron IS NULL OR LOWER(a.equipo) LIKE :patron OR LOWER(a.codigoPatrimonial) LIKE :patron)
+              AND (:soloLibres = false OR (
+                    a.estado = 'Disponible'
+                    AND NOT EXISTS (
+                        SELECT 1 FROM SolicitudPrestamo s2
+                        WHERE s2.activo.id = a.id AND s2.estado IN ('Pendiente', 'Aprobada')
+                    )
+              ))
             """
     )
     Page<ActivoDTO> buscarOptimizado(
@@ -61,6 +79,7 @@ public interface ActivoRepository extends JpaRepository<Activo, Long> {
         @Param("categoriaId") Long categoriaId,
         @Param("areaId") Long areaId,
         @Param("patron") String patron,
+        @Param("soloLibres") boolean soloLibres,
         Pageable pageable
     );
 
@@ -71,7 +90,11 @@ public interface ActivoRepository extends JpaRepository<Activo, Long> {
         SELECT new com.firstdesk.activos_api.dto.ActivoDTO(
             a.id, a.codigoPatrimonial, a.equipo, a.marca, a.numeroSerie,
             a.estado, a.costoUsd, a.fechaAdquisicion,
-            c.id, c.nombre, ar.id, ar.nombre, a.observaciones
+            c.id, c.nombre, ar.id, ar.nombre, a.observaciones,
+            CASE WHEN EXISTS (
+                SELECT 1 FROM SolicitudPrestamo s
+                WHERE s.activo.id = a.id AND s.estado = 'Pendiente'
+            ) THEN true ELSE false END
         )
         FROM Activo a
         INNER JOIN a.categoria c

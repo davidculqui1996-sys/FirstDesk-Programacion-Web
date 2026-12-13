@@ -176,9 +176,10 @@ function configurarPermisosInterfaz() {
         document.getElementById('titulo-tabla-solicitudes').textContent = 'Gestión de Préstamos en Huancayo';
     }
 
-    // Restringe fecha mínima a hoy y propone +30 días por defecto
+    // Restringe fecha mínima a hoy, máxima a 180 días y propone +30 días por defecto
     const inputDev = document.getElementById('sol-devolucion');
     inputDev.min = hoyIso();
+    inputDev.max = fechaMasDiasIso(180);
     inputDev.value = fechaMasDiasIso(30);
 }
 
@@ -327,9 +328,13 @@ async function cargarCategorias() {
     const valForm = selectForm.value;
     const valFiltro = selectFiltro.value;
 
-    const opts = categorias.map(c => `<option value="${c.id}">${escapeHtml(c.nombre)}</option>`).join('');
-    selectForm.innerHTML = `<option value="">Seleccione...</option>${opts}`;
-    selectFiltro.innerHTML = `<option value="">Todas las categorías</option>${opts}`;
+    const optsTodas = categorias.map(c => `<option value="${c.id}">${escapeHtml(c.nombre)}</option>`).join('');
+    const optsActivas = categorias
+        .filter(c => c.activo)
+        .map(c => `<option value="${c.id}">${escapeHtml(c.nombre)}</option>`)
+        .join('');
+    selectForm.innerHTML = `<option value="">Seleccione...</option>${optsActivas}`;
+    selectFiltro.innerHTML = `<option value="">Todas las categorías</option>${optsTodas}`;
     selectForm.value = valForm;
     selectFiltro.value = valFiltro;
 
@@ -449,7 +454,7 @@ async function cargarActivos() {
 
     tbody.innerHTML = estadoApp.activosPagina.map(a => {
         const botones = [];
-        if (a.estado === 'Disponible') {
+        if (a.estado === 'Disponible' && !a.enRevision) {
             botones.push(`<button type="button" class="btn btn-sm btn-success" data-action="prestar-activo" data-id="${a.id}">Solicitar</button>`);
         }
         if (puedeGestionarInventario()) {
@@ -461,7 +466,11 @@ async function cargarActivos() {
         }
         const accionesHtml = botones.length > 0
             ? `<div class="d-flex justify-content-center gap-1 flex-wrap">${botones.join('')}</div>`
-            : '<span class="small text-muted">—</span>';
+            : (a.enRevision ? '<span class="small text-muted">En evaluación</span>' : '<span class="small text-muted">—</span>');
+
+        const estadoCelda = a.enRevision
+            ? `<span class="${claseBadgeEstado(a.estado)}">${escapeHtml(a.estado)}</span><div class="small text-warning fw-semibold mt-1">Solicitud en revisión</div>`
+            : `<span class="${claseBadgeEstado(a.estado)}">${escapeHtml(a.estado)}</span>`;
 
         return `
             <tr>
@@ -472,7 +481,7 @@ async function cargarActivos() {
                 </td>
                 <td class="small">${escapeHtml(a.categoriaNombre)}</td>
                 <td class="small">${escapeHtml(a.areaNombre)}</td>
-                <td><span class="${claseBadgeEstado(a.estado)}">${escapeHtml(a.estado)}</span></td>
+                <td>${estadoCelda}</td>
                 <td class="text-end text-nowrap">$${Number(a.costoUsd || 0).toFixed(2)}</td>
                 <td class="text-center">${accionesHtml}</td>
             </tr>
@@ -481,17 +490,17 @@ async function cargarActivos() {
 }
 
 async function cargarSelectorDisponibles() {
-    const data = await fetchJson('/api/activos?estado=Disponible&size=100&page=0&sortBy=id&direction=asc');
+    const data = await fetchJson('/api/activos?soloLibres=true&size=100&page=0&sortBy=id&direction=asc');
     estadoApp.activosDisponibles = data.content || [];
     const sel = document.getElementById('sol-activo');
     const actual = sel.value;
     if (estadoApp.activosDisponibles.length === 0) {
-        sel.innerHTML = `<option value="">No hay recursos disponibles en este momento</option>`;
+        sel.innerHTML = `<option value="">No hay recursos libres disponibles en este momento</option>`;
         return;
     }
-    sel.innerHTML = `<option value="">Seleccione un recurso disponible...</option>` +
+    sel.innerHTML = `<option value="">Seleccione un recurso libre...</option>` +
         estadoApp.activosDisponibles.map(a =>
-            `<option value="${a.id}">${escapeHtml(a.codigoPatrimonial)} — ${escapeHtml(a.equipo)} (${escapeHtml(a.areaNombre)})</option>`
+            `<option value="${a.id}">${escapeHtml(a.codigoPatrimonial)} — ${escapeHtml(a.equipo)} [${escapeHtml(a.categoriaNombre)}] · ${escapeHtml(a.areaNombre)}</option>`
         ).join('');
     if (actual) sel.value = actual;
 }
@@ -533,6 +542,7 @@ function clonarActivoComoPlantilla(id) {
     document.getElementById('activo-serie').value = '';
     document.getElementById('activo-fecha').value = hoyIso();
     document.getElementById('activo-obs').value = a.observaciones || '';
+    document.getElementById('btn-cancelar-activo').classList.remove('d-none');
     mostrarAlerta(`Se cargaron las características de ${a.codigoPatrimonial}. Ajuste código/serie y guarde.`, 'info');
     document.getElementById('activo-serie').focus();
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -683,6 +693,10 @@ async function crearSolicitud(e) {
         mostrarAlerta('La fecha estimada de devolución no puede ser anterior a hoy.', 'warning');
         return;
     }
+    if (fechaDev > fechaMasDiasIso(180)) {
+        mostrarAlerta('La fecha estimada de devolución no puede superar los 180 días (6 meses).', 'warning');
+        return;
+    }
 
     const payload = {
         activoId: Number(document.getElementById('sol-activo').value),
@@ -697,6 +711,7 @@ async function crearSolicitud(e) {
         await fetchJson('/api/solicitudes', { method: 'POST', body: JSON.stringify(payload) });
         document.getElementById('form-solicitud').reset();
         document.getElementById('sol-devolucion').min = hoyIso();
+        document.getElementById('sol-devolucion').max = fechaMasDiasIso(180);
         document.getElementById('sol-devolucion').value = fechaMasDiasIso(30);
         document.getElementById('contador-sol-motivo').textContent = '0/300';
         mostrarAlerta('Solicitud de préstamo solidario registrada correctamente.');

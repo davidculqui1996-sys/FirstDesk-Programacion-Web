@@ -73,6 +73,21 @@ public class ActivoService {
         String sortBy,
         String direction
     ) {
+        return buscarActivos(estado, categoriaId, areaId, q, false, page, size, sortBy, direction);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<ActivoDTO> buscarActivos(
+        String estado,
+        Long categoriaId,
+        Long areaId,
+        String q,
+        boolean soloLibres,
+        int page,
+        int size,
+        String sortBy,
+        String direction
+    ) {
         int safePage = Math.max(page, 0);
         int safeSize = Math.min(Math.max(size, 5), 100);
         String campoOrden = validarCampoOrden(sortBy);
@@ -84,7 +99,7 @@ public class ActivoService {
         String estadoFiltro = (estado != null && !estado.isBlank()) ? estado.trim() : null;
         String patron = (q != null && !q.isBlank()) ? q.trim().toLowerCase() + "%" : null;
 
-        return activoRepository.buscarOptimizado(estadoFiltro, categoriaId, areaId, patron, pageable);
+        return activoRepository.buscarOptimizado(estadoFiltro, categoriaId, areaId, patron, soloLibres, pageable);
     }
 
     @Transactional(readOnly = true)
@@ -139,6 +154,9 @@ public class ActivoService {
 
         Categoria categoria = categoriaRepository.findById(request.categoriaId())
             .orElseThrow(() -> new ResourceNotFoundException("Categoría no encontrada con ID: " + request.categoriaId()));
+        if (!Boolean.TRUE.equals(categoria.getActivo())) {
+            throw new BusinessRuleException("La categoría '" + categoria.getNombre() + "' está inactiva y no admite nuevos recursos.");
+        }
         Area area = areaRepository.findById(request.areaId())
             .orElseThrow(() -> new ResourceNotFoundException("Sede no encontrada con ID: " + request.areaId()));
 
@@ -172,8 +190,25 @@ public class ActivoService {
 
         Categoria categoria = categoriaRepository.findById(request.categoriaId())
             .orElseThrow(() -> new ResourceNotFoundException("Categoría no encontrada con ID: " + request.categoriaId()));
+        if (!Boolean.TRUE.equals(categoria.getActivo()) && !categoria.getId().equals(activo.getCategoria().getId())) {
+            throw new BusinessRuleException("La categoría '" + categoria.getNombre() + "' está inactiva.");
+        }
         Area area = areaRepository.findById(request.areaId())
             .orElseThrow(() -> new ResourceNotFoundException("Sede no encontrada con ID: " + request.areaId()));
+
+        String estadoNuevo = request.estado().trim();
+        if (solicitudRepository.existsByActivoIdAndEstadoIn(id, List.of("Aprobada"))
+            && !"En Préstamo".equals(estadoNuevo)) {
+            throw new BusinessRuleException(
+                "Este recurso tiene un préstamo activo. Registre primero la devolución en 'Préstamos Solidarios' antes de cambiar su estado."
+            );
+        }
+        if (solicitudRepository.existsByActivoIdAndEstadoIn(id, List.of("Pendiente"))
+            && !"Disponible".equals(estadoNuevo)) {
+            throw new BusinessRuleException(
+                "Este recurso tiene una solicitud pendiente en evaluación. Resuelva primero la solicitud antes de cambiar su estado."
+            );
+        }
 
         aplicarCampos(activo, request, codigo, categoria, area);
         Activo actualizado = activoRepository.save(activo);
@@ -236,7 +271,7 @@ public class ActivoService {
             solicitudRepository.countByEstado("Pendiente"),
             solicitudRepository.countByEstado("Aprobada"),
             solicitudRepository.countByEstado("Devuelta"),
-            usuarioRepository.countByRol("ROLE_BENEFICIARIO"),
+            usuarioRepository.countByRolAndActivoTrue("ROLE_BENEFICIARIO"),
             activoRepository.sumarInversionTotal(),
             activoRepository.resumenPorCategoria(),
             activoRepository.resumenPorArea()
@@ -257,6 +292,8 @@ public class ActivoService {
     }
 
     private ActivoDTO toDto(Activo a, Categoria c, Area ar) {
+        boolean enRevision = a.getId() != null
+            && solicitudRepository.existsByActivoIdAndEstadoIn(a.getId(), List.of("Pendiente"));
         return new ActivoDTO(
             a.getId(),
             a.getCodigoPatrimonial(),
@@ -270,7 +307,8 @@ public class ActivoService {
             c.getNombre(),
             ar.getId(),
             ar.getNombre(),
-            a.getObservaciones()
+            a.getObservaciones(),
+            enRevision
         );
     }
 

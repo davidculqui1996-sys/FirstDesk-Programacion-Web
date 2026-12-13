@@ -31,12 +31,13 @@ public class ActivoController {
         @RequestParam(required = false) Long categoriaId,
         @RequestParam(required = false) Long areaId,
         @RequestParam(required = false) String q,
+        @RequestParam(defaultValue = "false") boolean soloLibres,
         @RequestParam(defaultValue = "0") int page,
         @RequestParam(defaultValue = "15") int size,
         @RequestParam(defaultValue = "id") String sortBy,
         @RequestParam(defaultValue = "asc") String direction
     ) {
-        return activoService.buscarActivos(estado, categoriaId, areaId, q, page, size, sortBy, direction);
+        return activoService.buscarActivos(estado, categoriaId, areaId, q, soloLibres, page, size, sortBy, direction);
     }
 
     @GetMapping("/{id}")
