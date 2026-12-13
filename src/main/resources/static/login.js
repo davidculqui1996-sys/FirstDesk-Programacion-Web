@@ -31,11 +31,18 @@ function aplicarPreferenciasAccesibilidad() {
     if (localStorage.getItem('fds_alto_contraste') === '1') {
         document.body.classList.add('modo-alto-contraste');
     }
+    if (localStorage.getItem('fds_tema_v2') === 'oscuro') {
+        document.body.classList.add('modo-oscuro');
+    }
+    const btnTema = document.getElementById('btn-login-tema');
+    if (btnTema) {
+        btnTema.textContent = document.body.classList.contains('modo-oscuro') ? 'Claro' : 'Oscuro';
+    }
 }
 
 async function cargarResumenPublico() {
     try {
-        const res = await fetch('/api/publico/resumen', { credentials: 'same-origin' });
+        const res = await fetch('/api/publico/resumen', { cache: 'no-store', credentials: 'same-origin' });
         if (!res.ok) return;
         const data = await res.json();
         document.getElementById('pub-total').textContent = data.totalRecursos ?? 0;
@@ -83,6 +90,11 @@ async function iniciarSesion(e) {
         if (!res.ok) {
             mostrarAlertaAuth(data.mensaje || 'Usuario o contraseña incorrectos.', 'danger');
             return;
+        }
+        try {
+            localStorage.setItem('fds_sync_ts', String(Date.now()));
+        } catch {
+            // Ignora restricciones de almacenamiento privado
         }
         window.location.href = '/index.html';
     } catch {
@@ -154,10 +166,30 @@ async function registrarBeneficiario(e) {
 
 document.addEventListener('DOMContentLoaded', async () => {
     aplicarPreferenciasAccesibilidad();
+
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('motivo') === 'sesion') {
+        mostrarAlertaAuth('Tu sesión finalizó o fue desactivada. Ingresa nuevamente para continuar.', 'info');
+        window.history.replaceState({}, document.title, '/login.html');
+    }
+
     await cargarResumenPublico();
+
+    window.addEventListener('focus', cargarResumenPublico);
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') {
+            cargarResumenPublico();
+        }
+    });
 
     document.getElementById('form-login').addEventListener('submit', iniciarSesion);
     document.getElementById('form-registro').addEventListener('submit', registrarBeneficiario);
+
+    document.getElementById('btn-login-tema').addEventListener('click', () => {
+        const activo = document.body.classList.toggle('modo-oscuro');
+        localStorage.setItem('fds_tema_v2', activo ? 'oscuro' : 'claro');
+        document.getElementById('btn-login-tema').textContent = activo ? 'Claro' : 'Oscuro';
+    });
 
     document.getElementById('btn-login-texto').addEventListener('click', () => {
         const activo = document.body.classList.toggle('modo-texto-grande');
@@ -167,5 +199,15 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('btn-login-contraste').addEventListener('click', () => {
         const activo = document.body.classList.toggle('modo-alto-contraste');
         localStorage.setItem('fds_alto_contraste', activo ? '1' : '0');
+    });
+
+    document.querySelectorAll('button[data-toggle-pass]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const input = document.getElementById(btn.dataset.togglePass);
+            if (!input) return;
+            const mostrar = input.type === 'password';
+            input.type = mostrar ? 'text' : 'password';
+            btn.textContent = mostrar ? 'Ocultar' : 'Ver';
+        });
     });
 });

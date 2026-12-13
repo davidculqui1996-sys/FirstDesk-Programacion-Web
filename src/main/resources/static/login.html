@@ -4,76 +4,161 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Acceso | FirstDesk Social - Huancayo</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body class="page-login">
     <a href="#formulario-acceso" class="skip-link">Ir al formulario de acceso</a>
+
+    <!-- Barra editorial minimalista superior -->
+    <header class="topbar-social py-2">
+        <div class="container d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <a href="/login.html" class="brand-wordmark" aria-label="FirstDesk Social Huancayo">
+                <span class="brand-mark" aria-hidden="true">
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="3" y="4" width="18" height="12" rx="2.2"/>
+                        <path d="M2 20h20"/>
+                        <path d="M8 10h2l1.2-2.2 1.6 4.4 1.2-2.2H16"/>
+                    </svg>
+                </span>
+                <span>FIRSTDESK</span>
+            </a>
+            <div class="d-flex flex-wrap align-items-center gap-2 topbar-actions-group">
+                <span class="small text-muted d-none d-md-inline">Huancayo · Junín</span>
+                <button type="button" class="btn btn-sm btn-outline-editorial" id="btn-login-tema" title="Cambiar entre cristal claro y cristal oscuro">
+                    Oscuro
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-editorial" id="btn-login-texto" title="Aumentar tamaño de letra">
+                    A+
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-editorial" id="btn-login-contraste" title="Alternar modo alto contraste">
+                    Contraste
+                </button>
+            </div>
+        </div>
+    </header>
 
     <main class="login-shell">
         <div class="container">
-            <div class="row g-4 align-items-center justify-content-center">
-                <!-- Columna izquierda: propósito social en Huancayo -->
-                <section class="col-lg-6 text-white" aria-label="Propósito social en Huancayo">
-                    <span class="badge bg-success mb-3 px-3 py-2">Red Solidaria · Huancayo, Junín</span>
-                    <h1 class="display-6 fw-bold mb-3">FirstDesk Social</h1>
-                    <p class="lead opacity-90 mb-4">
-                        Plataforma web para la donación, reacondicionamiento y préstamo solidario de
-                        equipos tecnológicos y recursos educativos destinados a estudiantes de bajos
-                        recursos en Huancayo, El Tambo, Chilca, Pilcomayo y San Agustín de Cajas.
-                    </p>
+            <!-- Encabezado compacto visible primero en celular/tablet -->
+            <div class="d-lg-none text-center mb-4">
+                <div class="glass-pill-badge mb-2">
+                    <span class="status-dot-live" aria-hidden="true"></span>
+                    Red Solidaria · Huancayo
+                </div>
+                <h1 class="h2 fw-bold mb-1">
+                    Tecnología educativa <span class="hero-accent">en movimiento.</span>
+                </h1>
+            </div>
 
-                    <div class="row g-3 mb-4">
-                        <div class="col-6">
-                            <div class="impact-stat-box">
-                                <div class="small text-white-50">Recursos Solidarios</div>
-                                <div class="fs-3 fw-bold" id="pub-total">--</div>
-                            </div>
+            <div class="row g-4 g-xl-5 align-items-center justify-content-between">
+                <!-- Columna izquierda: composición editorial + dock translúcido flotante -->
+                <section class="col-12 col-lg-7 order-2 order-lg-1" aria-label="Propósito social en Huancayo">
+                    <div class="editorial-hero-wrap mb-4">
+                        <div class="editorial-rail d-none d-md-flex" aria-hidden="true">
+                            <span class="editorial-rail-active">01</span>
+                            <span class="editorial-rail-line"></span>
+                            <span>04</span>
                         </div>
-                        <div class="col-6">
-                            <div class="impact-stat-box">
-                                <div class="small text-white-50">Disponibles Hoy</div>
-                                <div class="fs-3 fw-bold text-warning" id="pub-disponibles">--</div>
+                        <div>
+                            <div class="d-none d-lg-block">
+                                <div class="glass-pill-badge mb-3">
+                                    <span class="status-dot-live" aria-hidden="true"></span>
+                                    Red Educativa Solidaria · Huancayo · El Tambo · Chilca
+                                </div>
+                                <div class="hero-eyebrow mb-2">FirstDesk Social — Huancayo</div>
+                                <h1 class="hero-display mb-3">
+                                    Tecnología educativa <span class="hero-accent">que inspira</span> el futuro.
+                                </h1>
                             </div>
-                        </div>
-                        <div class="col-6">
-                            <div class="impact-stat-box">
-                                <div class="small text-white-50">Sedes en Huancayo</div>
-                                <div class="fs-3 fw-bold" id="pub-sedes">--</div>
-                            </div>
-                        </div>
-                        <div class="col-6">
-                            <div class="impact-stat-box">
-                                <div class="small text-white-50">Ahorro Familiar Estimado</div>
-                                <div class="fs-3 fw-bold text-info" id="pub-ahorro">$--</div>
-                            </div>
+                            <p class="hero-subtitle mb-0">
+                                Conectamos donaciones, reacondicionamiento y préstamos solidarios de laptops,
+                                tablets y kits escolares con trazabilidad e indicadores en tiempo real para
+                                estudiantes de la provincia de Huancayo.
+                            </p>
                         </div>
                     </div>
 
-                    <div class="d-flex flex-wrap gap-2">
-                        <button type="button" class="btn btn-sm btn-outline-light" id="btn-login-texto">
-                            A+ Texto grande
-                        </button>
-                        <button type="button" class="btn btn-sm btn-outline-light" id="btn-login-contraste">
-                            Alto contraste
-                        </button>
+                    <!-- Floating Liquid-Glass Dock (3 bloques de impacto en vivo) -->
+                    <div class="floating-glass-dock">
+                        <div class="row g-1">
+                            <div class="col-12 col-sm-4">
+                                <div class="dock-item">
+                                    <span class="dock-icon" aria-hidden="true">
+                                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                            <rect x="3" y="4" width="18" height="12" rx="2"/>
+                                            <path d="M2 20h20"/>
+                                        </svg>
+                                    </span>
+                                    <div>
+                                        <div class="impact-card-title">Catálogo Solidario</div>
+                                        <div class="impact-card-desc">
+                                            <span class="metric-highlight" id="pub-total">--</span> equipos ·
+                                            <span class="metric-accent" id="pub-disponibles">--</span> libres hoy
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-12 col-sm-4">
+                                <div class="dock-item">
+                                    <span class="dock-icon" aria-hidden="true">
+                                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                            <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/>
+                                            <circle cx="12" cy="10" r="3"/>
+                                        </svg>
+                                    </span>
+                                    <div>
+                                        <div class="impact-card-title">Red Huancayo</div>
+                                        <div class="impact-card-desc">
+                                            <span class="metric-highlight" id="pub-sedes">--</span> sedes y centros activos
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-12 col-sm-4">
+                                <div class="dock-item">
+                                    <span class="dock-icon" aria-hidden="true">
+                                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                            <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
+                                        </svg>
+                                    </span>
+                                    <div>
+                                        <div class="impact-card-title">Ahorro Familiar</div>
+                                        <div class="impact-card-desc">
+                                            <span class="metric-accent" id="pub-ahorro">$--</span> valor educativo compartido
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
                     </div>
                 </section>
 
-                <!-- Columna derecha: tarjeta de inicio de sesión y registro seguro -->
-                <section class="col-lg-5" id="formulario-acceso">
-                    <div class="card glass-card p-4 p-md-4">
-                        <ul class="nav nav-pills nav-fill gap-2 mb-4" id="auth-tabs" role="tablist">
+                <!-- Columna derecha: tarjeta flotante Liquid Glass de Login / Registro -->
+                <section class="col-12 col-md-9 col-lg-5 order-1 order-lg-2 mx-auto mx-lg-0" id="formulario-acceso">
+                    <div class="card glass-card p-3 p-sm-4">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <div class="section-header-editorial">
+                                <span class="section-index">01</span>
+                                <span class="font-display fw-bold">Acceso Seguro</span>
+                            </div>
+                            <span class="small text-muted">Portal Solidario</span>
+                        </div>
+
+                        <ul class="nav nav-pills nav-fill gap-2 mb-4 p-1 rounded-pill border" id="auth-tabs" role="tablist">
                             <li class="nav-item" role="presentation">
-                                <button class="nav-link active fw-semibold" id="tab-login-btn" data-bs-toggle="pill"
+                                <button class="nav-link active" id="tab-login-btn" data-bs-toggle="pill"
                                         data-bs-target="#pane-login" type="button" role="tab" aria-selected="true">
                                     Iniciar Sesión
                                 </button>
                             </li>
                             <li class="nav-item" role="presentation">
-                                <button class="nav-link fw-semibold" id="tab-registro-btn" data-bs-toggle="pill"
+                                <button class="nav-link" id="tab-registro-btn" data-bs-toggle="pill"
                                         data-bs-target="#pane-registro" type="button" role="tab" aria-selected="false">
-                                    Registrar Beneficiario
+                                    Registrarme
                                 </button>
                             </li>
                         </ul>
@@ -85,17 +170,22 @@
                             <div class="tab-pane fade show active" id="pane-login" role="tabpanel">
                                 <form id="form-login" novalidate>
                                     <div class="mb-3">
-                                        <label for="login-username" class="form-label fw-semibold">Usuario</label>
+                                        <label for="login-username" class="form-label">Usuario</label>
                                         <input type="text" id="login-username" name="username" class="form-control"
                                                placeholder="Ingrese su usuario" autocomplete="username" required>
                                     </div>
-                                    <div class="mb-3">
-                                        <label for="login-password" class="form-label fw-semibold">Contraseña</label>
-                                        <input type="password" id="login-password" name="password" class="form-control"
-                                               placeholder="Ingrese su contraseña" autocomplete="current-password" required>
+                                    <div class="mb-4">
+                                        <label for="login-password" class="form-label">Contraseña</label>
+                                        <div class="input-group">
+                                            <input type="password" id="login-password" name="password" class="form-control"
+                                                   placeholder="Ingrese su contraseña" autocomplete="current-password" required>
+                                            <button type="button" class="btn btn-outline-secondary" data-toggle-pass="login-password" aria-label="Mostrar u ocultar contraseña">
+                                                Ver
+                                            </button>
+                                        </div>
                                     </div>
-                                    <button type="submit" class="btn btn-primary w-100 fw-bold py-2 btn-animado" id="btn-ingresar">
-                                        Ingresar a la Plataforma
+                                    <button type="submit" class="btn btn-primary w-100 py-2 btn-animado" id="btn-ingresar">
+                                        Ingresar a la Plataforma →
                                     </button>
                                 </form>
                                 <p class="small text-muted mt-3 mb-0">
@@ -107,18 +197,18 @@
                             <div class="tab-pane fade" id="pane-registro" role="tabpanel">
                                 <form id="form-registro" novalidate>
                                     <div class="mb-2">
-                                        <label for="reg-nombre" class="form-label fw-semibold">Nombre Completo *</label>
+                                        <label for="reg-nombre" class="form-label">Nombre Completo *</label>
                                         <input type="text" id="reg-nombre" class="form-control"
                                                placeholder="Ej. Luis Paredes Quispe" maxlength="120" required>
                                     </div>
                                     <div class="row g-2 mb-2">
-                                        <div class="col-md-6">
-                                            <label for="reg-username" class="form-label fw-semibold">Usuario *</label>
+                                        <div class="col-12 col-sm-6">
+                                            <label for="reg-username" class="form-label">Usuario *</label>
                                             <input type="text" id="reg-username" class="form-control"
                                                    placeholder="Ej. luis.paredes" minlength="4" maxlength="50" required>
                                         </div>
-                                        <div class="col-md-6">
-                                            <label for="reg-distrito" class="form-label fw-semibold">Distrito (Huancayo) *</label>
+                                        <div class="col-12 col-sm-6">
+                                            <label for="reg-distrito" class="form-label">Distrito (Huancayo) *</label>
                                             <select id="reg-distrito" class="form-select" required>
                                                 <option value="Huancayo">Huancayo</option>
                                                 <option value="El Tambo">El Tambo</option>
@@ -131,21 +221,26 @@
                                         </div>
                                     </div>
                                     <div class="mb-2">
-                                        <label for="reg-email" class="form-label fw-semibold">Correo Electrónico *</label>
+                                        <label for="reg-email" class="form-label">Correo Electrónico *</label>
                                         <input type="email" id="reg-email" class="form-control"
                                                placeholder="estudiante@correo.edu.pe" maxlength="120" required>
                                     </div>
                                     <div class="mb-3">
-                                        <label for="reg-password" class="form-label fw-semibold">Contraseña Segura *</label>
-                                        <input type="password" id="reg-password" class="form-control"
-                                               placeholder="Mín. 8 caracteres, 1 mayúscula y 1 número"
-                                               minlength="8" maxlength="72" required>
+                                        <label for="reg-password" class="form-label">Contraseña Segura *</label>
+                                        <div class="input-group">
+                                            <input type="password" id="reg-password" class="form-control"
+                                                   placeholder="Mín. 8 car., mayúscula y número"
+                                                   minlength="8" maxlength="72" required>
+                                            <button type="button" class="btn btn-outline-secondary" data-toggle-pass="reg-password" aria-label="Mostrar u ocultar contraseña">
+                                                Ver
+                                            </button>
+                                        </div>
                                         <div class="form-text">
                                             Mínimo 8 caracteres, incluyendo al menos una mayúscula y un número.
                                         </div>
                                     </div>
-                                    <button type="submit" class="btn btn-success w-100 fw-bold py-2 btn-animado" id="btn-registrar">
-                                        Solicitar Registro de Beneficiario
+                                    <button type="submit" class="btn btn-success w-100 py-2 btn-animado" id="btn-registrar">
+                                        Solicitar Registro de Beneficiario →
                                     </button>
                                     <p class="small text-muted mt-2 mb-0">
                                         El registro queda pendiente hasta ser habilitado por un administrador.
@@ -158,6 +253,12 @@
             </div>
         </div>
     </main>
+
+    <footer class="footer-social py-3 text-center">
+        <div class="container">
+            FirstDesk Social — Huancayo, Junín · Plataforma Educativa Solidaria
+        </div>
+    </footer>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script src="login.js"></script>

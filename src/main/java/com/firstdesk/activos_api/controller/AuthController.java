@@ -5,11 +5,15 @@ import com.firstdesk.activos_api.dto.ResumenPublicoDTO;
 import com.firstdesk.activos_api.dto.UsuarioInfoDTO;
 import com.firstdesk.activos_api.service.AuthService;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.Map;
 
 /**
  * Controlador de identidad, registro seguro de beneficiarios y resumen público de impacto social.
@@ -25,10 +29,25 @@ public class AuthController {
 
     /**
      * Devuelve los datos del usuario autenticado (sin exponer contraseñas ni hashes).
+     * Si la cuenta fue desactivada mientras mantenía sesión abierta, invalida la sesión al instante.
      */
     @GetMapping("/api/auth/me")
-    public UsuarioInfoDTO obtenerUsuarioActual(Authentication authentication) {
-        return authService.obtenerPerfilPorUsername(authentication.getName());
+    public ResponseEntity<?> obtenerUsuarioActual(Authentication authentication, HttpServletRequest request) {
+        UsuarioInfoDTO perfil = authService.obtenerPerfilPorUsername(authentication.getName());
+        if (!perfil.activo()) {
+            HttpSession session = request.getSession(false);
+            if (session != null) {
+                session.invalidate();
+            }
+            SecurityContextHolder.clearContext();
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                .body(Map.of(
+                    "status", 401,
+                    "error", "Unauthorized",
+                    "mensaje", "Su cuenta fue desactivada por un administrador."
+                ));
+        }
+        return ResponseEntity.ok(perfil);
     }
 
     /**

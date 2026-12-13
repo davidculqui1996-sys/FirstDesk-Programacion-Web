@@ -65,9 +65,9 @@ public class SecurityConfig {
                 .contentSecurityPolicy(csp -> csp.policyDirectives(
                     "default-src 'self'; "
                         + "script-src 'self' https://cdn.jsdelivr.net; "
-                        + "style-src 'self' https://cdn.jsdelivr.net 'unsafe-inline'; "
+                        + "style-src 'self' https://cdn.jsdelivr.net https://fonts.googleapis.com 'unsafe-inline'; "
                         + "img-src 'self' data:; "
-                        + "font-src 'self' https://cdn.jsdelivr.net; "
+                        + "font-src 'self' https://cdn.jsdelivr.net https://fonts.gstatic.com; "
                         + "frame-ancestors 'none'; "
                         + "object-src 'none'; "
                         + "base-uri 'self'"
@@ -75,8 +75,8 @@ public class SecurityConfig {
                 .addHeaderWriter(new StaticHeadersWriter("Permissions-Policy", "geolocation=(), microphone=(), camera=()"))
             )
             .authorizeHttpRequests(auth -> auth
-                // Recursos públicos mínimos (pantalla de login y métricas agregadas sin datos personales)
-                .requestMatchers("/login.html", "/login.js", "/style.css", "/favicon.ico", "/error").permitAll()
+                // Recursos públicos mínimos (pantalla de login, imagen de fondo y métricas agregadas sin datos personales)
+                .requestMatchers("/login.html", "/login.js", "/style.css", "/img/**", "/favicon.ico", "/error").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/publico/resumen").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/auth/registro").permitAll()
 
