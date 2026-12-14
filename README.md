@@ -1,4 +1,5 @@
 # FirstDesk Social — Huancayo
+Link de youtube sustentacion: https://www.youtube.com/watch?v=qZmKRL-Eud8
 
 **FirstDesk Social** es una aplicación web pensada para ayudar a estudiantes de bajos recursos de la provincia de **Huancayo, Junín** (Huancayo, El Tambo, Chilca, Pilcomayo y San Agustín de Cajas). La plataforma organiza la donación, el reacondicionamiento y el préstamo solidario de laptops, tablets, equipos de conectividad y kits educativos entre sedes escolares y centros comunitarios.
 
